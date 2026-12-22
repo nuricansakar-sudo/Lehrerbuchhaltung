@@ -1,0 +1,2863 @@
+<!DOCTYPE html>
+<html lang="de" class="h-full bg-slate-50">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LehrerBuch EÜR – Buchhaltung für nebenberufliche Lehrkräfte</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- jsPDF for PDF generation -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#ecfdf5',
+                            100: '#d1fae5',
+                            500: '#10b981',
+                            600: '#059669',
+                            700: '#047857',
+                            900: '#064e3b',
+                        },
+                        slate: {
+                            850: '#1e293b',
+                            950: '#0f172a',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        .tab-active {
+            background-color: #059669;
+            color: #ffffff;
+        }
+        .animate-fade-in {
+            animation: fadeIn 0.25s ease-out forwards;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(4px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        @media print {
+            .no-print { display: none !important; }
+            .print-only { display: block !important; }
+            body { background: white; }
+        }
+    </style>
+</head>
+<body class="h-full text-slate-800 antialiased selection:bg-emerald-100 selection:text-emerald-900">
+
+    <!-- Main App Container -->
+    <div id="app" class="min-h-full flex flex-col">
+
+        <!-- Header / Top Bar -->
+        <header class="bg-slate-900 text-white sticky top-0 z-30 shadow-md no-print">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                <div class="flex items-center justify-between h-16">
+                    <!-- Logo & Title -->
+                    <div class="flex items-center gap-3">
+                        <div class="w-9 h-9 rounded-xl bg-emerald-500 flex items-center justify-center shadow-inner text-white">
+                            <i data-lucide="graduation-cap" class="w-5 h-5"></i>
+                        </div>
+                        <div>
+                            <h1 class="text-base sm:text-lg font-bold tracking-tight leading-tight flex items-center gap-2">
+                                LehrerBuch <span class="text-emerald-400 font-medium">EÜR</span>
+                            </h1>
+                            <p class="text-[11px] text-slate-400 hidden sm:block">Nebentätigkeit &bull; Freiberufliche Lehrkraft (DE)</p>
+                        </div>
+                    </div>
+
+                    <!-- Year Selector & Cloud Status -->
+                    <div class="flex items-center gap-2 sm:gap-3">
+                        <select id="globalYearSelect" aria-label="Steuerjahr wählen" class="bg-slate-800 border border-slate-700 text-slate-100 text-xs sm:text-sm rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer">
+                            <option value="2026" selected>2026</option>
+                            <option value="2025">2025</option>
+                            <option value="2024">2024</option>
+                        </select>
+
+                        <button id="syncStatusBtn" onclick="switchTab('settings')" title="Synchronisationsstatus" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-xs font-medium text-slate-300 hover:bg-slate-750 transition">
+                            <span id="syncDot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+                            <span id="syncText" class="hidden md:inline">Verbinde...</span>
+                        </button>
+
+                        <button onclick="openBookingModal()" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-medium px-3 py-1.5 rounded-lg shadow-sm flex items-center gap-1.5 transition active:scale-95">
+                            <i data-lucide="plus" class="w-4 h-4"></i>
+                            <span class="hidden sm:inline">Neue Buchung</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Desktop Navigation Tabs -->
+            <div class="bg-slate-850 border-t border-slate-800 hidden md:block">
+                <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                    <nav class="flex space-x-2 py-2" aria-label="Hauptnavigation">
+                        <button onclick="switchTab('dashboard')" data-tab="dashboard" class="nav-tab px-4 py-2 rounded-lg text-sm font-medium text-slate-300 hover:text-white hover:bg-slate-800 transition flex items-center gap-2">
+                            <i data-lucide="layout-dashboard" class="w-4 h-4"></i> Dashboard
+                        </button>
+                        <button onclick="switchTab('bookings')" data-tab="bookings" class="nav-tab px-4 py-2 rounded-lg text-sm font-medium text-slate-300 hover:text-white hover:bg-slate-800 transition flex items-center gap-2">
+                            <i data-lucide="receipt" class="w-4 h-4"></i> Buchungen
+                        </button>
+                        <button onclick="switchTab('invoices')" data-tab="invoices" class="nav-tab px-4 py-2 rounded-lg text-sm font-medium text-slate-300 hover:text-white hover:bg-slate-800 transition flex items-center gap-2">
+                            <i data-lucide="file-text" class="w-4 h-4"></i> Rechnungen
+                        </button>
+                        <button onclick="switchTab('salary')" data-tab="salary" class="nav-tab px-4 py-2 rounded-lg text-sm font-medium text-slate-300 hover:text-white hover:bg-slate-800 transition flex items-center gap-2">
+                            <i data-lucide="briefcase" class="w-4 h-4"></i> Lohn
+                        </button>
+                        <button onclick="switchTab('scanner')" data-tab="scanner" class="nav-tab px-4 py-2 rounded-lg text-sm font-medium text-slate-300 hover:text-white hover:bg-slate-800 transition flex items-center gap-2">
+                            <i data-lucide="scan-line" class="w-4 h-4"></i> Beleg-Scanner
+                        </button>
+                        <button onclick="switchTab('tax')" data-tab="tax" class="nav-tab px-4 py-2 rounded-lg text-sm font-medium text-slate-300 hover:text-white hover:bg-slate-800 transition flex items-center gap-2">
+                            <i data-lucide="file-spreadsheet" class="w-4 h-4"></i> Steuer & EÜR
+                        </button>
+                        <button onclick="switchTab('settings')" data-tab="settings" class="nav-tab px-4 py-2 rounded-lg text-sm font-medium text-slate-300 hover:text-white hover:bg-slate-800 transition flex items-center gap-2">
+                            <i data-lucide="settings" class="w-4 h-4"></i> Einstellungen
+                        </button>
+                    </nav>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Content Area -->
+        <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-24 md:pb-10">
+
+            <!-- TAB 1: DASHBOARD -->
+            <section id="tab-dashboard" class="tab-content space-y-6 animate-fade-in">
+                <!-- Info Banner: Härteausgleich -->
+                <div id="hardshipBanner" class="bg-blue-50 border border-blue-200 rounded-2xl p-4 flex items-start gap-3">
+                    <i data-lucide="info" class="w-5 h-5 text-blue-600 shrink-0 mt-0.5"></i>
+                    <div class="text-xs sm:text-sm text-blue-900">
+                        <p class="font-semibold">Hinweis zum Härteausgleich bei Nebeneinkünften (§ 46 Abs. 3 EStG):</p>
+                        <p id="hardshipText" class="mt-0.5 text-blue-800 leading-relaxed">
+                            Für Vollzeitbeschäftigte mit Nebeneinkünften bleiben Gewinne bis <strong>410 €/Jahr</strong> steuerfrei. Zwischen 410 € und 820 € greift der ermäßigte Härteausgleich (gleitender Übergang). Ab 820 € wird der gesamte Gewinn voll mit deinem persönlichen Grenzsteuersatz versteuert.
+                        </p>
+                    </div>
+                </div>
+
+                <!-- KPI Cards -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <!-- Einnahmen -->
+                    <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/80 flex flex-col justify-between">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Einnahmen</span>
+                            <div class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                                <i data-lucide="trending-up" class="w-4 h-4"></i>
+                            </div>
+                        </div>
+                        <div class="mt-3">
+                            <div id="kpiIncome" class="text-2xl font-bold text-slate-900">0,00 €</div>
+                            <div id="kpiIncomeCount" class="text-xs text-slate-500 mt-1">0 Buchungen im Jahr</div>
+                        </div>
+                    </div>
+
+                    <!-- Ausgaben -->
+                    <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/80 flex flex-col justify-between">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Ausgaben</span>
+                            <div class="w-8 h-8 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center">
+                                <i data-lucide="trending-down" class="w-4 h-4"></i>
+                            </div>
+                        </div>
+                        <div class="mt-3">
+                            <div id="kpiExpenses" class="text-2xl font-bold text-slate-900">0,00 €</div>
+                            <div id="kpiExpensesCount" class="text-xs text-slate-500 mt-1">0 Buchungen im Jahr</div>
+                        </div>
+                    </div>
+
+                    <!-- EÜR Gewinn -->
+                    <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/80 flex flex-col justify-between">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Gewinn (EÜR)</span>
+                            <div class="w-8 h-8 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center">
+                                <i data-lucide="scale" class="w-4 h-4"></i>
+                            </div>
+                        </div>
+                        <div class="mt-3">
+                            <div id="kpiProfit" class="text-2xl font-bold text-slate-900">0,00 €</div>
+                            <div id="kpiProfitSub" class="text-xs text-slate-500 mt-1">Vor Steuern / Freibetrag</div>
+                        </div>
+                    </div>
+
+                    <!-- Geschätzte Steuer-Rücklage -->
+                    <div class="bg-slate-900 text-white rounded-2xl p-5 shadow-sm flex flex-col justify-between">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-semibold uppercase tracking-wider text-slate-300">Steuer-Rücklage</span>
+                            <div class="w-8 h-8 rounded-lg bg-slate-800 text-emerald-400 flex items-center justify-center">
+                                <i data-lucide="piggy-bank" class="w-4 h-4"></i>
+                            </div>
+                        </div>
+                        <div class="mt-3">
+                            <div id="kpiTaxReserve" class="text-2xl font-bold text-emerald-400">0,00 €</div>
+                            <div class="text-xs text-slate-400 mt-1 flex items-center justify-between">
+                                <span>Grenzsteuersatz: <strong id="kpiTaxRateLabel" class="text-white">35 %</strong></span>
+                                <button onclick="switchTab('settings')" class="underline hover:text-emerald-300">ändern</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Progress Bars & Chart Grid -->
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <!-- Left: Chart.js -->
+                    <div class="lg:col-span-2 bg-white rounded-2xl p-5 shadow-sm border border-slate-200/80">
+                        <div class="flex items-center justify-between mb-4">
+                            <div>
+                                <h2 class="text-base font-semibold text-slate-900">Monatliche Übersicht</h2>
+                                <p class="text-xs text-slate-500">Einnahmen vs. Ausgaben im laufenden Jahr</p>
+                            </div>
+                            <span id="chartYearBadge" class="text-xs font-medium bg-slate-100 text-slate-700 px-2.5 py-1 rounded-full">2026</span>
+                        </div>
+                        <div class="relative h-64 sm:h-72 w-full">
+                            <canvas id="monthlyChart"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Right: Steuer-Fortschrittsbalken -->
+                    <div class="space-y-4">
+                        <!-- Kleinunternehmerregelung -->
+                        <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/80">
+                            <div class="flex items-center justify-between mb-2">
+                                <h3 class="text-sm font-semibold text-slate-900 flex items-center gap-1.5">
+                                    <i data-lucide="shield-check" class="w-4 h-4 text-emerald-600"></i>
+                                    Kleinunternehmer (§ 19 UStG)
+                                </h3>
+                                <span id="kuStatusBadge" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">Sicher</span>
+                            </div>
+                            <p class="text-xs text-slate-500 mb-3">
+                                Maßgeblicher Umsatz im Jahr <span id="kuLimitYear">2026</span> (Vorjahresgrenze: <strong id="kuLimitVal">25.000 €</strong> / Laufend: 100.000 €).
+                            </p>
+                            <div class="w-full bg-slate-100 rounded-full h-3 overflow-hidden">
+                                <div id="kuProgressBar" class="bg-emerald-500 h-3 rounded-full transition-all duration-500" style="width: 0%"></div>
+                            </div>
+                            <div class="flex justify-between text-xs mt-2 font-medium">
+                                <span id="kuCurrentText" class="text-slate-700">0,00 € genutzt</span>
+                                <span id="kuPercentText" class="text-slate-500">0 %</span>
+                            </div>
+                        </div>
+
+                        <!-- Übungsleiterfreibetrag -->
+                        <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/80">
+                            <div class="flex items-center justify-between mb-2">
+                                <h3 class="text-sm font-semibold text-slate-900 flex items-center gap-1.5">
+                                    <i data-lucide="award" class="w-4 h-4 text-blue-600"></i>
+                                    Übungsleiterfreibetrag
+                                </h3>
+                                <label class="relative inline-flex items-center cursor-pointer" title="Nur für gemeinnützige/öffentliche Träger (§ 3 Nr. 26 EStG)">
+                                    <input type="checkbox" id="dashboardTrainerToggle" class="sr-only peer" onchange="toggleTrainerAllowance(this.checked)">
+                                    <div class="w-9 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-blue-600"></div>
+                                </label>
+                            </div>
+                            <p class="text-xs text-slate-500 mb-3">
+                                Bis zu <strong>3.000 €/Jahr</strong> steuerfrei (§ 3 Nr. 26 EStG), <em>sofern</em> der Unterricht für gemeinnützige oder öffentliche Träger erfolgt.
+                            </p>
+                            <div id="trainerProgressContainer" class="opacity-50 transition-opacity">
+                                <div class="w-full bg-slate-100 rounded-full h-3 overflow-hidden">
+                                    <div id="trainerProgressBar" class="bg-blue-500 h-3 rounded-full transition-all duration-500" style="width: 0%"></div>
+                                </div>
+                                <div class="flex justify-between text-xs mt-2 font-medium">
+                                    <span id="trainerCurrentText" class="text-slate-700">0,00 € / 3.000,00 €</span>
+                                    <span id="trainerStatusText" class="text-slate-500">Deaktiviert</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Quick Action: Pauschalen -->
+                        <div class="bg-emerald-50/70 border border-emerald-200/70 rounded-2xl p-4">
+                            <h3 class="text-xs font-bold uppercase tracking-wider text-emerald-800 mb-2">Schnell-Rechner</h3>
+                            <div class="grid grid-cols-2 gap-2">
+                                <button onclick="openPauschaleModal('homeoffice')" class="bg-white hover:bg-emerald-50 border border-emerald-200 rounded-xl p-2.5 text-left transition shadow-sm">
+                                    <i data-lucide="home" class="w-4 h-4 text-emerald-600 mb-1"></i>
+                                    <div class="text-xs font-semibold text-slate-800">Homeoffice</div>
+                                    <div class="text-[11px] text-slate-500">6 € / Tag</div>
+                                </button>
+                                <button onclick="openPauschaleModal('travel')" class="bg-white hover:bg-emerald-50 border border-emerald-200 rounded-xl p-2.5 text-left transition shadow-sm">
+                                    <i data-lucide="car" class="w-4 h-4 text-emerald-600 mb-1"></i>
+                                    <div class="text-xs font-semibold text-slate-800">Fahrtkosten</div>
+                                    <div class="text-[11px] text-slate-500">0,30 € / km</div>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Recent Bookings -->
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+                    <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+                        <h2 class="text-base font-semibold text-slate-900">Letzte Buchungen</h2>
+                        <button onclick="switchTab('bookings')" class="text-xs font-medium text-emerald-600 hover:text-emerald-700 flex items-center gap-1">
+                            Alle anzeigen <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </div>
+                    <div id="recentBookingsList" class="divide-y divide-slate-100">
+                        <!-- Rendered via JS -->
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB 2: BUCHUNGEN -->
+            <section id="tab-bookings" class="tab-content hidden space-y-6 animate-fade-in">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                        <h2 class="text-xl font-bold text-slate-900">Buchungen</h2>
+                        <p class="text-sm text-slate-500">Alle Einnahmen und Ausgaben im Überblick, durchsuch- und filterbar.</p>
+                    </div>
+                    <button onclick="openBookingModal()" class="bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-medium px-4 py-2 rounded-xl shadow-sm flex items-center gap-2 transition self-start sm:self-auto">
+                        <i data-lucide="plus" class="w-4 h-4"></i> Neue Buchung
+                    </button>
+                </div>
+
+                <!-- Filter Bar -->
+                <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                    <div class="relative">
+                        <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                        <input type="text" id="filterSearch" oninput="renderBookings()" placeholder="Suchen..." class="w-full text-sm border border-slate-300 rounded-xl pl-9 pr-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    </div>
+                    <select id="filterType" onchange="renderBookings()" class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-white">
+                        <option value="all">Alle Typen</option>
+                        <option value="income">Nur Einnahmen</option>
+                        <option value="expense">Nur Ausgaben</option>
+                    </select>
+                    <select id="filterMonth" onchange="renderBookings()" class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-white">
+                        <option value="all">Alle Monate</option>
+                        <option value="01">Januar</option>
+                        <option value="02">Februar</option>
+                        <option value="03">März</option>
+                        <option value="04">April</option>
+                        <option value="05">Mai</option>
+                        <option value="06">Juni</option>
+                        <option value="07">Juli</option>
+                        <option value="08">August</option>
+                        <option value="09">September</option>
+                        <option value="10">Oktober</option>
+                        <option value="11">November</option>
+                        <option value="12">Dezember</option>
+                    </select>
+                    <select id="filterCategory" onchange="renderBookings()" class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-white">
+                        <option value="all">Alle Kategorien</option>
+                    </select>
+                </div>
+
+                <!-- Bookings Table -->
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-50 border-b border-slate-200 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                                    <th class="px-4 py-3">Datum</th>
+                                    <th class="px-4 py-3">Beschreibung</th>
+                                    <th class="px-4 py-3">Kategorie</th>
+                                    <th class="px-4 py-3 hidden sm:table-cell">Zahlungsart</th>
+                                    <th class="px-4 py-3 text-center">Beleg</th>
+                                    <th class="px-4 py-3 text-right">Betrag</th>
+                                    <th class="px-4 py-3 text-right">Aktionen</th>
+                                </tr>
+                            </thead>
+                            <tbody id="bookingsTableBody" class="divide-y divide-slate-100 text-sm">
+                                <!-- Rendered via JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                    <div id="emptyBookingsState" class="py-10 text-center text-xs text-slate-400">
+                        Keine Buchungen für die aktuellen Filter gefunden.
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB: RECHNUNGEN (GENERATOR & ARCHIV) -->
+            <section id="tab-invoices" class="tab-content hidden space-y-6 animate-fade-in">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                        <h2 class="text-xl font-bold text-slate-900">Rechnungs-Generator (PDF)</h2>
+                        <p class="text-sm text-slate-500">Erstelle professionelle Rechnungen mit Live-Vorschau, lade sie als DIN-A4-PDF herunter und verknüpfe sie direkt mit deiner EÜR.</p>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        <button onclick="resetInvoiceForm()" class="bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-medium px-3 py-2 rounded-xl flex items-center gap-1.5 transition">
+                            <i data-lucide="rotate-ccw" class="w-4 h-4"></i> Neue Rechnung
+                        </button>
+                        <button onclick="switchTab('settings')" class="bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-medium px-3 py-2 rounded-xl flex items-center gap-1.5 transition">
+                            <i data-lucide="user-cog" class="w-4 h-4 text-emerald-600"></i> Absenderprofil
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Generator Grid: Formular & Live-Vorschau -->
+                <div class="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+                    <!-- Left: Rechnungsformular -->
+                    <div class="xl:col-span-6 space-y-4">
+                        <!-- Absender-Schnellpflege (einklappbar) -->
+                        <details class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden group">
+                            <summary class="px-5 py-3.5 cursor-pointer flex items-center justify-between text-sm font-semibold text-slate-900 hover:bg-slate-50 transition list-none">
+                                <span class="flex items-center gap-2">
+                                    <i data-lucide="building-2" class="w-4 h-4 text-emerald-600"></i>
+                                    Absenderdaten & Bankverbindung
+                                </span>
+                                <span class="text-xs text-slate-400 group-open:rotate-180 transition-transform"><i data-lucide="chevron-down" class="w-4 h-4"></i></span>
+                            </summary>
+                            <div class="px-5 pb-5 pt-2 border-t border-slate-100 space-y-3">
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    <input type="text" id="invSenderName" placeholder="Vollständiger Name *" oninput="syncSenderFromInvoiceForm()" class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                                    <input type="text" id="invSenderTaxNo" placeholder="Steuernummer / USt-IdNr." oninput="syncSenderFromInvoiceForm()" class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                                </div>
+                                <input type="text" id="invSenderAddress" placeholder="Straße, Hausnr., PLZ Ort" oninput="syncSenderFromInvoiceForm()" class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    <input type="email" id="invSenderEmail" placeholder="E-Mail-Adresse" oninput="syncSenderFromInvoiceForm()" class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                                    <input type="text" id="invSenderPhone" placeholder="Telefonnummer" oninput="syncSenderFromInvoiceForm()" class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                                </div>
+                                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                    <input type="text" id="invSenderBankOwner" placeholder="Kontoinhaber" oninput="syncSenderFromInvoiceForm()" class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                                    <input type="text" id="invSenderIban" placeholder="IBAN" oninput="syncSenderFromInvoiceForm()" class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                                    <input type="text" id="invSenderBic" placeholder="BIC" oninput="syncSenderFromInvoiceForm()" class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                                </div>
+                                <div class="flex justify-end">
+                                    <button type="button" onclick="saveSenderProfile()" class="text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white px-3.5 py-2 rounded-xl transition">
+                                        Profil in Cloud speichern
+                                    </button>
+                                </div>
+                            </div>
+                        </details>
+
+                        <!-- Rechnungsdetails & Kunde -->
+                        <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/80 space-y-4">
+                            <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+                                <i data-lucide="file-edit" class="w-4 h-4 text-emerald-600"></i>
+                                Rechnungsdaten & Empfänger
+                            </h3>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div>
+                                    <label class="block text-xs font-medium text-slate-700 mb-1">Rechnungsnummer *</label>
+                                    <input type="text" id="invNumber" oninput="renderInvoicePreview()" class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500 font-semibold">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-medium text-slate-700 mb-1">Rechnungsdatum *</label>
+                                    <input type="date" id="invDate" oninput="renderInvoicePreview()" class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-medium text-slate-700 mb-1">Leistungsdatum / -zeitraum</label>
+                                    <input type="text" id="invServicePeriod" placeholder="z.B. Dezember 2026" oninput="renderInvoicePreview()" class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-medium text-slate-700 mb-1">Zahlungsziel (Tage)</label>
+                                    <input type="number" id="invDueDays" value="14" min="0" max="90" oninput="renderInvoicePreview()" class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                                </div>
+                            </div>
+
+                            <div class="border-t border-slate-100 pt-3 space-y-3">
+                                <div>
+                                    <label class="block text-xs font-medium text-slate-700 mb-1">Kunde / Schüler / Eltern *</label>
+                                    <input type="text" id="invClientName" placeholder="z.B. Familie Müller" oninput="renderInvoicePreview()" class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                                </div>
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    <input type="text" id="invClientAddress" placeholder="Adresse (optional)" oninput="renderInvoicePreview()" class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                                    <input type="email" id="invClientEmail" placeholder="E-Mail (optional)" oninput="renderInvoicePreview()" class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Positionen -->
+                        <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/80 space-y-3">
+                            <div class="flex items-center justify-between">
+                                <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+                                    <i data-lucide="list" class="w-4 h-4 text-emerald-600"></i>
+                                    Leistungspositionen
+                                </h3>
+                                <button type="button" onclick="addInvoiceItem()" class="text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-3 py-1.5 rounded-lg flex items-center gap-1 transition">
+                                    <i data-lucide="plus" class="w-3.5 h-3.5"></i> Zeile
+                                </button>
+                            </div>
+                            <div id="invoiceItemsContainer" class="space-y-2.5">
+                                <!-- Rendered via JS -->
+                            </div>
+                        </div>
+
+                        <!-- Steuerhinweis & Aktionen -->
+                        <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/80 space-y-4">
+                            <div>
+                                <label class="block text-xs font-medium text-slate-700 mb-1.5">Steuerhinweis / Umsatzsteuer</label>
+                                <select id="invTaxMode" onchange="renderInvoicePreview()" class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-white">
+                                    <option value="kleinunternehmer">§ 19 UStG – Kleinunternehmerregelung (keine USt.)</option>
+                                    <option value="bildung">§ 4 Nr. 21 UStG – Steuerfreie Bildungsleistung</option>
+                                    <option value="ust19">Regelbesteuerung – zzgl. 19 % Umsatzsteuer</option>
+                                </select>
+                            </div>
+                            <div class="flex items-center justify-between gap-3 pt-1">
+                                <label class="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                                    <input type="checkbox" id="invAddToEuer" checked class="accent-emerald-600 rounded w-4 h-4">
+                                    Automatisch als Einnahme in EÜR eintragen
+                                </label>
+                                <select id="invInitialStatus" class="text-xs border border-slate-300 rounded-lg px-2 py-1.5 bg-white">
+                                    <option value="Offen">Status: Offen</option>
+                                    <option value="Bezahlt">Status: Bezahlt</option>
+                                </select>
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2">
+                                <button type="button" onclick="downloadInvoicePdf()" class="bg-slate-900 hover:bg-slate-800 text-white text-sm font-medium px-4 py-2.5 rounded-xl shadow-sm flex items-center justify-center gap-2 transition">
+                                    <i data-lucide="download" class="w-4 h-4"></i> Als PDF herunterladen
+                                </button>
+                                <button type="button" onclick="saveInvoice()" class="bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-medium px-4 py-2.5 rounded-xl shadow-sm flex items-center justify-center gap-2 transition">
+                                    <i data-lucide="save" class="w-4 h-4"></i> Speichern & in EÜR eintragen
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Right: Live DIN-A4 Vorschau -->
+                    <div class="xl:col-span-6">
+                        <div class="sticky top-24">
+                            <div class="flex items-center justify-between mb-2 px-1">
+                                <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+                                    <i data-lucide="eye" class="w-3.5 h-3.5"></i> Live-Vorschau (DIN A4)
+                                </span>
+                                <span id="invPreviewTotalBadge" class="text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full">0,00 €</span>
+                            </div>
+                            <div id="invoiceLivePreview" class="bg-white rounded-2xl shadow-md border border-slate-200 p-6 sm:p-8 text-slate-800 text-xs leading-relaxed min-h-[540px] flex flex-col justify-between">
+                                <!-- Rendered via JS -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Liste: Erstellte Rechnungen -->
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+                    <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+                        <h3 class="text-base font-semibold text-slate-900 flex items-center gap-2">
+                            <i data-lucide="archive" class="w-4 h-4 text-blue-600"></i>
+                            Erstellte Rechnungen
+                        </h3>
+                        <span id="invoicesCountBadge" class="text-xs font-medium bg-slate-100 text-slate-700 px-2.5 py-1 rounded-full">0 Rechnungen</span>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-50 border-b border-slate-200 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                                    <th class="px-4 py-3">Nr.</th>
+                                    <th class="px-4 py-3">Datum</th>
+                                    <th class="px-4 py-3">Kunde</th>
+                                    <th class="px-4 py-3 text-center">Status</th>
+                                    <th class="px-4 py-3 text-right">Betrag</th>
+                                    <th class="px-4 py-3 text-right">Aktionen</th>
+                                </tr>
+                            </thead>
+                            <tbody id="invoicesTableBody" class="divide-y divide-slate-100 text-sm">
+                                <!-- Rendered via JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                    <div id="emptyInvoicesState" class="py-10 text-center text-xs text-slate-400">
+                        Noch keine Rechnungen gespeichert. Erstelle oben deine erste PDF-Rechnung.
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB: LOHN & HAUPTJOB -->
+            <section id="tab-salary" class="tab-content hidden space-y-6 animate-fade-in">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                        <h2 class="text-xl font-bold text-slate-900">Lohn & Hauptjob</h2>
+                        <p class="text-sm text-slate-500">Erfasse deinen Lohn (optional per Foto vom Lohnzettel), archiviere ihn sicher und schätze deinen persönlichen Grenzsteuersatz.</p>
+                    </div>
+                    <button onclick="applyEstimatedTaxRateToSettings()" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-medium px-4 py-2 rounded-xl shadow-sm flex items-center gap-2 transition self-start sm:self-auto">
+                        <i data-lucide="percent" class="w-4 h-4"></i> Grenzsteuersatz übernehmen
+                    </button>
+                </div>
+
+                <!-- Summary KPIs -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/80">
+                        <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Jahresbrutto (Hauptjob)</span>
+                        <div id="salaryKpiGross" class="text-2xl font-bold text-slate-900 mt-2">0,00 €</div>
+                        <div id="salaryKpiCount" class="text-xs text-slate-500 mt-1">0 Lohnzettel in 2026</div>
+                    </div>
+                    <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/80">
+                        <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Gezahlte Lohnsteuer</span>
+                        <div id="salaryKpiTaxPaid" class="text-2xl font-bold text-slate-900 mt-2">0,00 €</div>
+                        <div class="text-xs text-slate-500 mt-1">Vorauszahlung Hauptjob</div>
+                    </div>
+                    <div class="bg-slate-900 text-white rounded-2xl p-5 shadow-sm">
+                        <span class="text-xs font-semibold uppercase tracking-wider text-slate-300">Geschätzter Grenzsteuersatz</span>
+                        <div id="salaryKpiMarginalRate" class="text-2xl font-bold text-emerald-400 mt-2">— %</div>
+                        <div class="text-xs text-slate-400 mt-1">Für deine Nebeneinkünfte</div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+                    <!-- Formular: Lohnzettel erfassen -->
+                    <form id="salaryForm" onsubmit="saveSalaryEntry(event)" class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/80 space-y-4">
+                        <h3 class="text-base font-semibold text-slate-900 flex items-center gap-2">
+                            <i data-lucide="camera" class="w-5 h-5 text-emerald-600"></i>
+                            Lohnzettel erfassen & Foto hochladen
+                        </h3>
+
+                        <!-- Foto Upload -->
+                        <label for="salaryFileInput" class="border-2 border-dashed border-slate-300 hover:border-emerald-500 bg-slate-50 hover:bg-emerald-50/40 rounded-2xl p-5 flex flex-col items-center justify-center text-center cursor-pointer transition">
+                            <i data-lucide="upload-cloud" class="w-8 h-8 text-emerald-600 mb-2"></i>
+                            <span class="text-sm font-semibold text-slate-800">Foto vom Lohnzettel aufnehmen / wählen</span>
+                            <span class="text-xs text-slate-500 mt-0.5">JPG, PNG &bull; Wird komprimiert in deinem Archiv gespeichert</span>
+                            <input type="file" id="salaryFileInput" accept="image/*" capture="environment" class="hidden" onchange="handleSalaryFileSelect(event)">
+                        </label>
+
+                        <div id="salaryPreviewArea" class="hidden relative rounded-xl overflow-hidden border border-slate-200 bg-slate-900 flex items-center justify-center max-h-56">
+                            <img id="salaryPreviewImg" src="" alt="Lohnzettel Vorschau" class="max-h-56 object-contain">
+                            <button type="button" onclick="clearSalaryPreview()" class="absolute top-2 right-2 bg-slate-900/80 hover:bg-slate-900 text-white p-1.5 rounded-lg" title="Foto entfernen">
+                                <i data-lucide="x" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs font-medium text-slate-700 mb-1">Monat *</label>
+                                <input type="month" id="salaryMonth" required class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-slate-700 mb-1">Steuerklasse</label>
+                                <select id="salaryTaxClass" class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-white">
+                                    <option value="1">Steuerklasse I</option>
+                                    <option value="2">Steuerklasse II</option>
+                                    <option value="3">Steuerklasse III</option>
+                                    <option value="4">Steuerklasse IV</option>
+                                    <option value="5">Steuerklasse V</option>
+                                    <option value="6">Steuerklasse VI</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-slate-700 mb-1">Brutto (€) *</label>
+                                <input type="number" id="salaryGross" step="0.01" min="0" required placeholder="z.B. 3800.00" class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500 font-semibold">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-slate-700 mb-1">Netto (€)</label>
+                                <input type="number" id="salaryNet" step="0.01" min="0" placeholder="z.B. 2450.00" class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                            </div>
+                            <div class="sm:col-span-2">
+                                <label class="block text-xs font-medium text-slate-700 mb-1">Abgezogene Lohnsteuer (€)</label>
+                                <input type="number" id="salaryTaxPaid" step="0.01" min="0" placeholder="z.B. 620.00" class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                            </div>
+                        </div>
+
+                        <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-medium px-4 py-2.5 rounded-xl shadow-sm transition">
+                            Lohnzettel speichern
+                        </button>
+                    </form>
+
+                    <!-- Liste: Gespeicherte Lohnzettel -->
+                    <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/80 space-y-4">
+                        <div class="flex items-center justify-between">
+                            <h3 class="text-base font-semibold text-slate-900 flex items-center gap-2">
+                                <i data-lucide="folder-open" class="w-5 h-5 text-blue-600"></i>
+                                Gespeicherte Lohnzettel
+                            </h3>
+                            <span id="salaryListBadge" class="text-xs font-medium bg-slate-100 text-slate-700 px-2.5 py-1 rounded-full">0 Einträge</span>
+                        </div>
+                        <div id="salaryList" class="space-y-3 max-h-[420px] overflow-y-auto pr-1">
+                            <!-- Rendered via JS -->
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB 3: BELEG-SCANNER -->
+            <section id="tab-scanner" class="tab-content hidden space-y-6 animate-fade-in">
+                <div>
+                    <h2 class="text-xl font-bold text-slate-900">Beleg-Scanner & PDF-Archiv</h2>
+                    <p class="text-sm text-slate-500">Fotografiere Belege direkt mit der Kamera, konvertiere sie im Browser zu PDF und verknüpfe sie mit deinen Buchungen.</p>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <!-- Scanner Upload Card -->
+                    <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/80 space-y-4">
+                        <h3 class="text-base font-semibold text-slate-900 flex items-center gap-2">
+                            <i data-lucide="camera" class="w-5 h-5 text-emerald-600"></i>
+                            Beleg fotografieren oder hochladen
+                        </h3>
+
+                        <label for="scannerFileInput" class="border-2 border-dashed border-slate-300 hover:border-emerald-500 bg-slate-50 hover:bg-emerald-50/40 rounded-2xl p-8 flex flex-col items-center justify-center text-center cursor-pointer transition">
+                            <div class="w-14 h-14 rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center mb-3">
+                                <i data-lucide="upload-cloud" class="w-7 h-7"></i>
+                            </div>
+                            <p class="text-sm font-semibold text-slate-800">Foto aufnehmen oder Bild wählen</p>
+                            <p class="text-xs text-slate-500 mt-1">Unterstützt JPG, PNG &bull; Auf Mobilgeräten öffnet sich direkt die Kamera</p>
+                            <input type="file" id="scannerFileInput" accept="image/*" capture="environment" class="hidden" onchange="handleScannerFileSelect(event)">
+                        </label>
+
+                        <!-- Preview Area -->
+                        <div id="scannerPreviewArea" class="hidden space-y-4 pt-2">
+                            <div class="relative rounded-xl overflow-hidden border border-slate-200 bg-slate-900 flex items-center justify-center max-h-80">
+                                <img id="scannerPreviewImg" src="" alt="Beleg Vorschau" class="max-h-80 object-contain">
+                                <button onclick="clearScannerPreview()" class="absolute top-2 right-2 bg-slate-900/80 hover:bg-slate-900 text-white p-1.5 rounded-lg" title="Bild verwerfen">
+                                    <i data-lucide="x" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+
+                            <div class="space-y-3">
+                                <div>
+                                    <label class="block text-xs font-medium text-slate-700 mb-1">Titel / Belegname</label>
+                                    <input type="text" id="scannerTitle" placeholder="z.B. Quittung Klett Schulbuch" class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-medium text-slate-700 mb-1">Mit bestehender Buchung verknüpfen (optional)</label>
+                                    <select id="scannerBookingLink" class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-white">
+                                        <option value="">-- Nur als Beleg-PDF speichern / später zuordnen --</option>
+                                    </select>
+                                </div>
+                                <div class="flex flex-wrap gap-2 pt-1">
+                                    <button onclick="convertAndSaveScannerPdf()" id="btnSavePdf" class="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-medium px-4 py-2.5 rounded-xl shadow-sm flex items-center justify-center gap-2 transition">
+                                        <i data-lucide="file-check" class="w-4 h-4"></i> Als PDF speichern
+                                    </button>
+                                    <button onclick="downloadScannerPdfOnly()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-medium px-4 py-2.5 rounded-xl flex items-center justify-center gap-2 transition">
+                                        <i data-lucide="download" class="w-4 h-4"></i> PDF laden
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Stored Receipts Gallery -->
+                    <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/80 flex flex-col">
+                        <div class="flex items-center justify-between mb-4">
+                            <h3 class="text-base font-semibold text-slate-900 flex items-center gap-2">
+                                <i data-lucide="folder-archive" class="w-5 h-5 text-blue-600"></i>
+                                Gespeicherte Belege
+                            </h3>
+                            <span id="receiptsCountBadge" class="text-xs font-medium bg-slate-100 text-slate-700 px-2.5 py-1 rounded-full">0 Belege</span>
+                        </div>
+                        <p class="text-xs text-slate-500 mb-4">
+                            Aufbewahrungspflicht in Deutschland: <strong>10 Jahre</strong> für Buchungsbelege und Rechnungen.
+                        </p>
+                        <div id="receiptsList" class="space-y-3 overflow-y-auto max-h-[420px] pr-1">
+                            <!-- Rendered via JS -->
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB 4: STEUER & EÜR -->
+            <section id="tab-tax" class="tab-content hidden space-y-6 animate-fade-in">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                        <h2 class="text-xl font-bold text-slate-900">Steuer, EÜR & Checkliste</h2>
+                        <p class="text-sm text-slate-500">Exportiere deine Jahresdaten für ELSTER (Anlage EÜR) und prüfe alle Pflichten für deine Nebentätigkeit.</p>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        <button onclick="exportCSV()" class="bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-medium px-4 py-2 rounded-xl shadow-sm flex items-center gap-2 transition">
+                            <i data-lucide="file-spreadsheet" class="w-4 h-4"></i> CSV für ELSTER
+                        </button>
+                        <button onclick="exportEuerPdf()" class="bg-slate-900 hover:bg-slate-800 text-white text-sm font-medium px-4 py-2 rounded-xl shadow-sm flex items-center gap-2 transition">
+                            <i data-lucide="printer" class="w-4 h-4"></i> EÜR-Bericht (PDF)
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Summary Grid -->
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <!-- EÜR Aufstellung -->
+                    <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/80">
+                        <h3 class="text-base font-semibold text-slate-900 mb-4 flex items-center gap-2">
+                            <i data-lucide="calculator" class="w-5 h-5 text-emerald-600"></i>
+                            EÜR-Zusammenfassung <span id="eurYearTitle" class="text-slate-500 font-normal">2026</span>
+                        </h3>
+                        <div id="eurSummaryTable" class="space-y-3 text-sm">
+                            <!-- Rendered via JS -->
+                        </div>
+                    </div>
+
+                    <!-- Checkliste Nebentätigkeit DE -->
+                    <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/80">
+                        <h3 class="text-base font-semibold text-slate-900 mb-1 flex items-center gap-2">
+                            <i data-lucide="check-square" class="w-5 h-5 text-blue-600"></i>
+                            Checkliste Nebentätigkeit (DE)
+                        </h3>
+                        <p class="text-xs text-slate-500 mb-4">Hake erledigte Schritte für dein Nebengewerbe / deine Freiberuflichkeit ab.</p>
+                        <div id="taxChecklist" class="space-y-3">
+                            <!-- Rendered via JS -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Pflichtangaben Kleinunternehmer-Rechnung -->
+                <div class="bg-slate-900 text-white rounded-2xl p-6 shadow-sm">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div>
+                            <h3 class="text-sm font-bold text-emerald-400 uppercase tracking-wider mb-1">Rechnungs-Pflichthinweis (§ 19 UStG)</h3>
+                            <p class="text-sm text-slate-200 font-medium">„Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.“</p>
+                            <p class="text-xs text-slate-400 mt-1">Kopiere diesen Satz in jede deiner Rechnungen, solange du die Kleinunternehmerregelung nutzt.</p>
+                        </div>
+                        <button onclick="copyTaxClause()" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-4 py-2.5 rounded-xl shrink-0 flex items-center gap-2 transition">
+                            <i data-lucide="copy" class="w-4 h-4"></i> Text kopieren
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB 5: EINSTELLUNGEN -->
+            <section id="tab-settings" class="tab-content hidden space-y-6 animate-fade-in">
+                <div>
+                    <h2 class="text-xl font-bold text-slate-900">Einstellungen & Synchronisation</h2>
+                    <p class="text-sm text-slate-500">Passe Steuersätze, Freibeträge und deinen Cloud-Speicher an.</p>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <!-- Steuerparameter -->
+                    <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/80 space-y-5">
+                        <h3 class="text-base font-semibold text-slate-900 flex items-center gap-2">
+                            <i data-lucide="sliders" class="w-5 h-5 text-emerald-600"></i>
+                            Steuer-Parameter
+                        </h3>
+
+                        <div>
+                            <div class="flex justify-between text-sm mb-1">
+                                <label class="font-medium text-slate-700">Persönlicher Grenzsteuersatz</label>
+                                <span id="settingsTaxRateValue" class="font-bold text-emerald-600">35 %</span>
+                            </div>
+                            <input type="range" id="settingsTaxRate" min="14" max="45" step="1" value="35" oninput="document.getElementById('settingsTaxRateValue').textContent = this.value + ' %'" class="w-full accent-emerald-600 cursor-pointer">
+                            <p class="text-xs text-slate-500 mt-1">Für Vollzeitbeschäftigte mit Nebeneinkünften liegt dieser typischerweise zwischen 30 % und 42 %.</p>
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-medium text-slate-700 mb-1">Kleinunternehmer-Grenze (Vorjahr, €)</label>
+                            <input type="number" id="settingsKuLimit" value="25000" min="1000" step="500" class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                            <p class="text-xs text-slate-500 mt-1">Gesetzlich ab 2025: 25.000 € Vorjahresumsatz / 100.000 € im laufenden Jahr.</p>
+                        </div>
+
+                        <div class="flex items-start justify-between gap-4 pt-2 border-t border-slate-100">
+                            <div>
+                                <label class="text-sm font-medium text-slate-700">Übungsleiterfreibetrag aktivieren</label>
+                                <p class="text-xs text-slate-500">Bis 3.000 €/Jahr steuerfrei (§ 3 Nr. 26 EStG) bei Tätigkeit für gemeinnützige/öffentliche Träger.</p>
+                            </div>
+                            <input type="checkbox" id="settingsTrainerToggle" class="w-5 h-5 accent-blue-600 rounded mt-1 cursor-pointer">
+                        </div>
+
+                        <button onclick="saveSettings()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-medium px-4 py-2.5 rounded-xl shadow-sm transition">
+                            Einstellungen speichern
+                        </button>
+                    </div>
+
+                    <!-- Cloud Sync Status -->
+                    <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/80 space-y-4">
+                        <h3 class="text-base font-semibold text-slate-900 flex items-center gap-2">
+                            <i data-lucide="cloud" class="w-5 h-5 text-blue-600"></i>
+                            Cloud-Synchronisation & Konto
+                        </h3>
+                        <div class="bg-slate-50 rounded-xl p-4 border border-slate-200 space-y-2 text-sm">
+                            <div class="flex items-center justify-between">
+                                <span class="text-slate-600">Status</span>
+                                <span id="settingsSyncStatus" class="font-semibold text-amber-600">Nicht angemeldet</span>
+                            </div>
+                            <div class="flex items-center justify-between">
+                                <span class="text-slate-600">Angemeldet als</span>
+                                <span id="settingsUserEmail" class="font-medium text-slate-800 truncate max-w-[200px]">—</span>
+                            </div>
+                            <div class="flex flex-col gap-1 pt-2 border-t border-slate-200">
+                                <span class="text-xs text-slate-500">Deine Benutzer-ID (für deinen Datenschutz):</span>
+                                <code id="settingsUserId" class="text-[11px] bg-white border border-slate-200 rounded-lg px-2 py-1.5 text-slate-700 break-all">Wird geladen...</code>
+                            </div>
+                        </div>
+
+                        <div class="flex gap-2">
+                            <button id="btnOpenAuthModal" onclick="openAuthModal()" class="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-medium px-4 py-2.5 rounded-xl transition flex items-center justify-center gap-2">
+                                <i data-lucide="log-in" class="w-4 h-4"></i> Anmelden / Registrieren
+                            </button>
+                            <button id="btnSignOut" onclick="handleSignOut()" class="hidden flex-1 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-sm font-medium px-4 py-2.5 rounded-xl transition flex items-center justify-center gap-2">
+                                <i data-lucide="log-out" class="w-4 h-4"></i> Abmelden
+                            </button>
+                        </div>
+
+                        <div class="pt-2 space-y-2 border-t border-slate-100">
+                            <button onclick="loadDemoData()" class="w-full bg-slate-100 hover:bg-slate-200 text-slate-800 text-sm font-medium px-4 py-2.5 rounded-xl transition flex items-center justify-center gap-2">
+                                <i data-lucide="sparkles" class="w-4 h-4 text-emerald-600"></i> Beispiel-Daten laden
+                            </button>
+                            <p class="text-xs text-slate-500 text-center">Ideal zum Testen von Dashboard, Diagramm und EÜR-Export.</p>
+                        </div>
+                    </div>
+
+                    <!-- Absenderprofil für Rechnungen -->
+                    <div class="lg:col-span-2 bg-white rounded-2xl p-6 shadow-sm border border-slate-200/80 space-y-4">
+                        <h3 class="text-base font-semibold text-slate-900 flex items-center gap-2">
+                            <i data-lucide="building-2" class="w-5 h-5 text-emerald-600"></i>
+                            Absenderprofil (für PDF-Rechnungen)
+                        </h3>
+                        <p class="text-xs text-slate-500">Diese Daten erscheinen automatisch im Briefkopf und in der Fußzeile jeder erstellten PDF-Rechnung.</p>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                            <div>
+                                <label class="block text-xs font-medium text-slate-700 mb-1">Vollständiger Name</label>
+                                <input type="text" id="setSenderName" placeholder="Max Mustermann" class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                            </div>
+                            <div class="sm:col-span-2">
+                                <label class="block text-xs font-medium text-slate-700 mb-1">Anschrift (Straße, PLZ Ort)</label>
+                                <input type="text" id="setSenderAddress" placeholder="Musterstraße 12, 12345 Musterstadt" class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-slate-700 mb-1">E-Mail</label>
+                                <input type="email" id="setSenderEmail" placeholder="max@beispiel.de" class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-slate-700 mb-1">Telefon</label>
+                                <input type="text" id="setSenderPhone" placeholder="+49 170 1234567" class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-slate-700 mb-1">Steuernummer / USt-IdNr.</label>
+                                <input type="text" id="setSenderTaxNo" placeholder="12/345/67890" class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-slate-700 mb-1">Kontoinhaber</label>
+                                <input type="text" id="setSenderBankOwner" placeholder="Max Mustermann" class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-slate-700 mb-1">IBAN</label>
+                                <input type="text" id="setSenderIban" placeholder="DE00 0000 0000 0000 0000 00" class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-slate-700 mb-1">BIC</label>
+                                <input type="text" id="setSenderBic" placeholder="XXXXXXXXXXX" class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">Optionaler Text für Fußzeile</label>
+                            <input type="text" id="setSenderFooter" placeholder="z.B. Vielen Dank für Ihr Vertrauen!" class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                        </div>
+                        <div class="flex justify-end">
+                            <button onclick="saveSenderProfileFromSettings()" class="bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-medium px-5 py-2.5 rounded-xl shadow-sm transition">
+                                Absenderprofil speichern
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <!-- Mobile Bottom Navigation -->
+        <nav class="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-slate-200 z-30 flex justify-around py-1.5 px-1 shadow-lg no-print">
+            <button onclick="switchTab('dashboard')" data-tab="dashboard" class="mobile-nav-tab flex flex-col items-center gap-0.5 px-2.5 py-1.5 rounded-xl text-slate-500 text-[10px] font-medium">
+                <i data-lucide="layout-dashboard" class="w-5 h-5"></i>
+                <span>Dashboard</span>
+            </button>
+            <button onclick="switchTab('bookings')" data-tab="bookings" class="mobile-nav-tab flex flex-col items-center gap-0.5 px-2.5 py-1.5 rounded-xl text-slate-500 text-[10px] font-medium">
+                <i data-lucide="receipt" class="w-5 h-5"></i>
+                <span>Buchungen</span>
+            </button>
+            <button onclick="switchTab('invoices')" data-tab="invoices" class="mobile-nav-tab flex flex-col items-center gap-0.5 px-2.5 py-1.5 rounded-xl text-slate-500 text-[10px] font-medium">
+                <i data-lucide="file-text" class="w-5 h-5"></i>
+                <span>Rechnungen</span>
+            </button>
+            <button onclick="switchTab('salary')" data-tab="salary" class="mobile-nav-tab flex flex-col items-center gap-0.5 px-2.5 py-1.5 rounded-xl text-slate-500 text-[10px] font-medium">
+                <i data-lucide="briefcase" class="w-5 h-5"></i>
+                <span>Lohn</span>
+            </button>
+            <button onclick="switchTab('scanner')" data-tab="scanner" class="mobile-nav-tab flex flex-col items-center gap-0.5 px-2.5 py-1.5 rounded-xl text-slate-500 text-[10px] font-medium">
+                <i data-lucide="scan-line" class="w-5 h-5"></i>
+                <span>Scanner</span>
+            </button>
+            <button onclick="switchTab('tax')" data-tab="tax" class="mobile-nav-tab flex flex-col items-center gap-0.5 px-2.5 py-1.5 rounded-xl text-slate-500 text-[10px] font-medium">
+                <i data-lucide="file-spreadsheet" class="w-5 h-5"></i>
+                <span>Steuer</span>
+            </button>
+            <button onclick="switchTab('settings')" data-tab="settings" class="mobile-nav-tab flex flex-col items-center gap-0.5 px-2.5 py-1.5 rounded-xl text-slate-500 text-[10px] font-medium">
+                <i data-lucide="settings" class="w-5 h-5"></i>
+                <span>Mehr</span>
+            </button>
+        </nav>
+    </div>
+
+    <!-- MODAL: Neue / Bearbeiten Buchung -->
+    <div id="bookingModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm no-print">
+        <div class="bg-white rounded-2xl shadow-xl w-full max-w-lg overflow-hidden animate-fade-in max-h-[92vh] flex flex-col">
+            <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+                <h3 id="bookingModalTitle" class="text-base font-bold text-slate-900">Neue Buchung</h3>
+                <button onclick="closeBookingModal()" class="text-slate-400 hover:text-slate-700 p-1 rounded-lg">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <form id="bookingForm" onsubmit="saveBooking(event)" class="p-5 space-y-4 overflow-y-auto">
+                <input type="hidden" id="bookingId">
+
+                <!-- Type Switch -->
+                <div class="grid grid-cols-2 gap-2 p-1 bg-slate-100 rounded-xl">
+                    <button type="button" id="typeIncomeBtn" onclick="setBookingType('income')" class="py-2 rounded-lg text-sm font-semibold transition">Einnahme</button>
+                    <button type="button" id="typeExpenseBtn" onclick="setBookingType('expense')" class="py-2 rounded-lg text-sm font-semibold transition">Ausgabe</button>
+                </div>
+                <input type="hidden" id="bookingType" value="income">
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-700 mb-1">Datum *</label>
+                        <input type="date" id="bookingDate" required class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-700 mb-1">Betrag (€) *</label>
+                        <input type="number" id="bookingAmount" step="0.01" min="0.01" required placeholder="0.00" oninput="checkGwgHint()" class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500 font-semibold">
+                    </div>
+                </div>
+
+                <!-- GWG Hinweis -->
+                <div id="gwgHintBox" class="hidden bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-900 flex items-start gap-2">
+                    <i data-lucide="alert-circle" class="w-4 h-4 text-amber-600 shrink-0 mt-0.5"></i>
+                    <span id="gwgHintText"></span>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-700 mb-1">Kategorie *</label>
+                        <select id="bookingCategory" required onchange="checkGwgHint()" class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-white">
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-700 mb-1">Zahlungsart</label>
+                        <select id="bookingPayment" class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-white">
+                            <option value="Überweisung">Überweisung</option>
+                            <option value="PayPal">PayPal</option>
+                            <option value="Bar">Bar</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-medium text-slate-700 mb-1">Beschreibung / Kunde *</label>
+                    <input type="text" id="bookingDescription" required placeholder="z.B. Nachhilfe Mathe (Familie Müller)" class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-medium text-slate-700 mb-1">Rechnungsnummer (optional)</label>
+                    <input type="text" id="bookingInvoiceNo" placeholder="z.B. RE-2026-001" class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                </div>
+
+                <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+                    <button type="button" onclick="closeBookingModal()" class="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-xl transition">Abbrechen</button>
+                    <button type="submit" class="px-5 py-2 text-sm font-medium bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl shadow-sm transition">Speichern</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL: Pauschalen-Rechner (Homeoffice / Fahrtkosten) -->
+    <div id="pauschaleModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm no-print">
+        <div class="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden animate-fade-in">
+            <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+                <h3 id="pauschaleModalTitle" class="text-base font-bold text-slate-900">Pauschale berechnen</h3>
+                <button onclick="closePauschaleModal()" class="text-slate-400 hover:text-slate-700 p-1 rounded-lg">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div class="p-5 space-y-4">
+                <!-- Homeoffice Content -->
+                <div id="pauschaleHomeoffice" class="hidden space-y-3">
+                    <p class="text-xs text-slate-600">Homeoffice-Pauschale: <strong>6,00 € pro Tag</strong> (maximal 210 Tage / 1.260 € pro Jahr).</p>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-700 mb-1">Anzahl Homeoffice-Tage</label>
+                        <input type="number" id="hoDaysInput" min="1" max="210" value="10" oninput="calcPauschale()" class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    </div>
+                </div>
+                <!-- Travel Content -->
+                <div id="pauschaleTravel" class="hidden space-y-3">
+                    <p class="text-xs text-slate-600">Fahrtkosten-Pauschale (Dienstreise/Auswärtstätigkeit): <strong>0,30 € pro gefahrenem km</strong> (Hin- und Rückfahrt).</p>
+                    <div class="grid grid-cols-2 gap-3">
+    <!-- MODAL: E-Mail Login / Registrierung -->
+    <div id="authModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/70 backdrop-blur-sm no-print">
+        <div class="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden animate-fade-in">
+            <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+                <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+                    <i data-lucide="shield-check" class="w-5 h-5 text-emerald-600"></i>
+                    <span id="authModalTitle">Anmelden</span>
+                </h3>
+                <button onclick="closeAuthModal()" class="text-slate-400 hover:text-slate-700 p-1 rounded-lg">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <form id="authForm" onsubmit="handleEmailAuth(event)" class="p-5 space-y-4">
+                <div class="grid grid-cols-2 gap-2 p-1 bg-slate-100 rounded-xl">
+                    <button type="button" id="authModeLoginBtn" onclick="setAuthMode('login')" class="py-2 rounded-lg text-sm font-semibold bg-emerald-600 text-white shadow-sm transition">Anmelden</button>
+                    <button type="button" id="authModeRegisterBtn" onclick="setAuthMode('register')" class="py-2 rounded-lg text-sm font-semibold text-slate-600 hover:bg-slate-200 transition">Registrieren</button>
+                </div>
+                <input type="hidden" id="authMode" value="login">
+
+                <div>
+                    <label class="block text-xs font-medium text-slate-700 mb-1">E-Mail-Adresse</label>
+                    <input type="email" id="authEmail" required placeholder="name@beispiel.de" class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-700 mb-1">Passwort</label>
+                    <input type="password" id="authPassword" required minlength="6" placeholder="Mindestens 6 Zeichen" class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                </div>
+
+                <div id="authErrorBox" class="hidden bg-rose-50 border border-rose-200 text-rose-700 text-xs rounded-xl p-3"></div>
+
+                <button type="submit" id="authSubmitBtn" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold py-2.5 rounded-xl shadow-sm transition">
+                    Anmelden
+                </button>
+                <p class="text-[11px] text-slate-400 text-center">
+                    Deine Daten werden privat und verschlüsselt in deinem eigenen Firebase-Projekt gespeichert.
+                </p>
+            </form>
+        </div>
+    </div>
+
+    <!-- Toast Notification Container -->
+    <div id="toastContainer" class="fixed top-20 right-4 z-[60] flex flex-col gap-2 pointer-events-none no-print"></div>
+
+    <!-- App Script with Firebase -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import {
+            getAuth,
+            signInWithCustomToken,
+            onAuthStateChanged,
+            signInWithEmailAndPassword,
+            createUserWithEmailAndPassword,
+            signOut
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, getDoc, addDoc, updateDoc, deleteDoc, collection, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Global State
+        const CATEGORIES = {
+            income: ['Privatunterricht', 'Prüfungsvorbereitung', 'Online-Plattform', 'Honorar / VHS / Träger', 'Sonstige Einnahmen'],
+            expense: ['Lehrmaterial & Bücher', 'Software & Abos', 'Technik & Arbeitsmittel', 'Homeoffice-Pauschale', 'Fahrtkosten/Kilometerpauschale', 'Plattformgebühren', 'Fortbildung', 'Sonstiges']
+        };
+
+        const DEFAULT_CHECKLIST = [
+            { id: 'c1', text: 'Fragebogen zur steuerlichen Erfassung in ELSTER ausgefüllt', done: false },
+            { id: 'c2', text: 'Vollzeit-Arbeitgeber über Nebentätigkeit informiert / Genehmigung eingeholt', done: false },
+            { id: 'c3', text: 'Kleinunternehmerregelung (§ 19 UStG) geprüft und auf Rechnungen vermerkt', done: false },
+            { id: 'c4', text: 'Prüfung auf Übungsleiterfreibetrag (§ 3 Nr. 26 EStG) – nur für gemeinnützige/öffentliche Träger', done: false },
+            { id: 'c5', text: 'Rechnungsnummern fortlaufend vergeben & Belege 10 Jahre archiviert', done: false },
+            { id: 'c6', text: 'Anlage EÜR in der Einkommensteuererklärung fristgerecht vorbereiten', done: false }
+        ];
+
+        let state = {
+            bookings: [],
+            receipts: [],
+            invoices: [],
+            salaries: [],
+            invoiceItems: [
+                { description: 'Einzelunterricht Deutsch / Nachhilfe', qty: 4, price: 40 }
+            ],
+            settings: {
+                taxRate: 35,
+                kuLimit: 25000,
+                trainerAllowanceEnabled: false,
+                checklist: DEFAULT_CHECKLIST,
+                senderProfile: {
+                    name: '',
+                    address: '',
+                    email: '',
+                    phone: '',
+                    taxNo: '',
+                    bankOwner: '',
+                    iban: '',
+                    bic: '',
+                    footer: 'Vielen Dank für Ihr Vertrauen!'
+                }
+            },
+            selectedYear: '2026',
+            activeTab: 'dashboard',
+            pauschaleMode: 'homeoffice',
+            scannerDataUrl: null,
+            salaryDataUrl: null,
+            currentViewReceipt: null
+        };
+
+        let db = null;
+        let auth = null;
+        let currentUser = null;
+        let appId = typeof __app_id !== 'undefined' ? __app_id : 'lehrerbuch-euer-app';
+        let monthlyChartInstance = null;
+
+        // Initialize Firebase
+        async function initFirebase() {
+            try {
+                // Deine persönliche Firebase-Konfiguration (Fallback, falls keine Umgebungsvariable gesetzt ist)
+                const defaultFirebaseConfig = {
+                    apiKey: "AIzaSyB9KMqzqc3FbOjxX3G_pMbLPnZ4YnJyjjo",
+                    authDomain: "lehrerbuch-8d700.firebaseapp.com",
+                    projectId: "lehrerbuch-8d700",
+                    storageBucket: "lehrerbuch-8d700.firebasestorage.app",
+                    messagingSenderId: "145331187646",
+                    appId: "1:145331187646:web:5e537e977509504e7c93ef"
+                };
+
+                const firebaseConfig = typeof __firebase_config !== 'undefined'
+                    ? JSON.parse(__firebase_config)
+                    : defaultFirebaseConfig;
+
+                const app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+
+                // Lauscht auf Login-/Logout-Änderungen (E-Mail & Passwort)
+                onAuthStateChanged(auth, (user) => {
+                    currentUser = user;
+                    const emailEl = document.getElementById('settingsUserEmail');
+                    const idEl = document.getElementById('settingsUserId');
+                    const btnOpen = document.getElementById('btnOpenAuthModal');
+                    const btnOut = document.getElementById('btnSignOut');
+
+                    if (user) {
+                        updateSyncUI('connected', 'Cloud aktiv');
+                        if (emailEl) emailEl.textContent = user.email || 'Angemeldet';
+                        if (idEl) idEl.textContent = user.uid;
+                        if (btnOpen) btnOpen.classList.add('hidden');
+                        if (btnOut) btnOut.classList.remove('hidden');
+                        closeAuthModal();
+                        subscribeToUserData(user.uid);
+                    } else {
+                        updateSyncUI('offline', 'Anmelden');
+                        if (emailEl) emailEl.textContent = 'Nicht angemeldet';
+                        if (idEl) idEl.textContent = '—';
+                        if (btnOpen) btnOpen.classList.remove('hidden');
+                        if (btnOut) btnOut.classList.add('hidden');
+                        renderAll();
+                    }
+                });
+
+                // Falls ein Custom-Token aus der Umgebung vorhanden ist, optional anmelden
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                }
+            } catch (error) {
+                console.error("Firebase init error:", error);
+                updateSyncUI('error', 'Sync-Fehler');
+                showToast('Cloud-Verbindung konnte nicht hergestellt werden.', 'warning');
+                renderAll();
+            }
+        }
+
+        // ================= CORE UI & HELPERS =================
+        const fmtEuro = (val) => new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(Number(val || 0));
+        const fmtDate = (iso) => {
+            if (!iso) return '—';
+            const parts = String(iso).split('T')[0].split('-');
+            if (parts.length !== 3) return iso;
+            return `${parts[2]}.${parts[1]}.${parts[0]}`;
+        };
+
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toastContainer');
+            if (!container) return;
+            const toast = document.createElement('div');
+            const colors = type === 'error'
+                ? 'bg-rose-600 text-white'
+                : type === 'warning'
+                    ? 'bg-amber-500 text-white'
+                    : 'bg-slate-900 text-white';
+            toast.className = `${colors} px-4 py-2.5 rounded-xl shadow-lg text-xs sm:text-sm font-medium pointer-events-auto animate-fade-in`;
+            toast.textContent = message;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transition = 'opacity 0.25s';
+                setTimeout(() => toast.remove(), 250);
+            }, 3200);
+        }
+
+        function updateSyncUI(status, text) {
+            const dot = document.getElementById('syncDot');
+            const label = document.getElementById('syncText');
+            const settingsStatus = document.getElementById('settingsSyncStatus');
+            if (label) label.textContent = text;
+            if (dot) {
+                dot.classList.remove('bg-amber-400', 'bg-emerald-400', 'bg-rose-400', 'bg-slate-400', 'animate-pulse');
+                if (status === 'connected') dot.classList.add('bg-emerald-400');
+                else if (status === 'error') dot.classList.add('bg-rose-400');
+                else dot.classList.add('bg-amber-400');
+            }
+            if (settingsStatus) {
+                settingsStatus.textContent = text;
+                settingsStatus.className = status === 'connected'
+                    ? 'font-semibold text-emerald-600'
+                    : status === 'error'
+                        ? 'font-semibold text-rose-600'
+                        : 'font-semibold text-amber-600';
+            }
+        }
+
+        function getFilteredYearBookings() {
+            return state.bookings.filter(b => String(b.date || '').startsWith(state.selectedYear));
+        }
+
+        function subscribeToUserData(uid) {
+            if (!db || !uid) return;
+            const base = ['artifacts', appId, 'users', uid];
+
+            onSnapshot(collection(db, ...base, 'bookings'), (snap) => {
+                state.bookings = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+                    .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+                renderAll();
+            });
+
+            onSnapshot(collection(db, ...base, 'receipts'), (snap) => {
+                state.receipts = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+                    .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+                renderReceipts();
+            });
+
+            onSnapshot(collection(db, ...base, 'invoices'), (snap) => {
+                state.invoices = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+                    .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+                renderInvoicesTable();
+                suggestNextInvoiceNumber();
+            });
+
+            onSnapshot(collection(db, ...base, 'salaries'), (snap) => {
+                state.salaries = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+                    .sort((a, b) => String(b.month || '').localeCompare(String(a.month || '')));
+                renderSalaries();
+            });
+
+            onSnapshot(doc(db, ...base, 'settings', 'general'), (snap) => {
+                if (snap.exists()) {
+                    const data = snap.data();
+                    state.settings = {
+                        ...state.settings,
+                        ...data,
+                        senderProfile: { ...state.settings.senderProfile, ...(data.senderProfile || {}) }
+                    };
+                    syncSettingsUI();
+                    renderDashboard();
+                    renderTaxTab();
+                }
+            });
+        }
+
+        window.switchTab = (tabName) => {
+            state.activeTab = tabName;
+            document.querySelectorAll('.tab-content').forEach(el => {
+                el.classList.toggle('hidden', el.id !== `tab-${tabName}`);
+            });
+            document.querySelectorAll('.nav-tab').forEach(btn => {
+                const active = btn.dataset.tab === tabName;
+                btn.classList.toggle('tab-active', active);
+                btn.classList.toggle('text-slate-300', !active);
+            });
+            document.querySelectorAll('.mobile-nav-tab').forEach(btn => {
+                const active = btn.dataset.tab === tabName;
+                btn.classList.toggle('text-emerald-600', active);
+                btn.classList.toggle('text-slate-500', !active);
+            });
+            if (tabName === 'invoices') {
+                renderInvoiceItems();
+                suggestNextInvoiceNumber();
+                renderInvoicePreview();
+            } else if (tabName === 'salary') {
+                const monthEl = document.getElementById('salaryMonth');
+                if (monthEl && !monthEl.value) {
+                    monthEl.value = new Date().toISOString().slice(0, 7);
+                }
+                renderSalaries();
+            } else if (tabName === 'dashboard') {
+                renderDashboard();
+            }
+            lucide.createIcons();
+        };
+
+        window.openBookingModal = () => {
+            document.getElementById('bookingId').value = '';
+            document.getElementById('bookingModalTitle').textContent = 'Neue Buchung';
+            document.getElementById('bookingForm').reset();
+            document.getElementById('bookingDate').value = new Date().toISOString().split('T')[0];
+            window.setBookingType('income');
+            document.getElementById('gwgHintBox').classList.add('hidden');
+            const modal = document.getElementById('bookingModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            lucide.createIcons();
+        };
+
+        window.closeBookingModal = () => {
+            const modal = document.getElementById('bookingModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        };
+
+        window.setBookingType = (type) => {
+            document.getElementById('bookingType').value = type;
+            const incBtn = document.getElementById('typeIncomeBtn');
+            const expBtn = document.getElementById('typeExpenseBtn');
+            if (type === 'income') {
+                incBtn.className = 'py-2 rounded-lg text-sm font-semibold bg-emerald-600 text-white shadow-sm transition';
+                expBtn.className = 'py-2 rounded-lg text-sm font-semibold text-slate-600 hover:bg-slate-200 transition';
+            } else {
+                expBtn.className = 'py-2 rounded-lg text-sm font-semibold bg-rose-600 text-white shadow-sm transition';
+                incBtn.className = 'py-2 rounded-lg text-sm font-semibold text-slate-600 hover:bg-slate-200 transition';
+            }
+            const catSel = document.getElementById('bookingCategory');
+            if (catSel) {
+                catSel.innerHTML = (CATEGORIES[type] || []).map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+            }
+            window.checkGwgHint();
+        };
+
+        window.checkGwgHint = () => {
+            const box = document.getElementById('gwgHintBox');
+            const text = document.getElementById('gwgHintText');
+            if (!box || !text) return;
+            const type = document.getElementById('bookingType').value;
+            const amount = parseFloat(document.getElementById('bookingAmount').value) || 0;
+            const cat = document.getElementById('bookingCategory').value;
+            if (type === 'expense' && cat === 'Technik & Arbeitsmittel' && amount > 952) {
+                text.textContent = 'Hinweis: Ab 800 € netto (952 € brutto) gilt die GWG-Grenze nicht mehr. Das Arbeitsmittel muss ggf. über mehrere Jahre abgeschrieben (AfA) werden.';
+                box.classList.remove('hidden');
+            } else {
+                box.classList.add('hidden');
+            }
+        };
+
+        function populateCategoryFilters() {
+            const filterCat = document.getElementById('filterCategory');
+            if (!filterCat) return;
+            const current = filterCat.value || 'all';
+            const allCats = Array.from(new Set([...CATEGORIES.income, ...CATEGORIES.expense]));
+            filterCat.innerHTML = `<option value="all">Alle Kategorien</option>` +
+                allCats.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+            filterCat.value = allCats.includes(current) ? current : 'all';
+        }
+
+        function syncSettingsUI() {
+            const s = state.settings;
+            const sp = s.senderProfile || {};
+            const setVal = (id, val) => { const el = document.getElementById(id); if (el) el.value = val ?? ''; };
+            setVal('settingsTaxRate', s.taxRate || 35);
+            const rateLabel = document.getElementById('settingsTaxRateValue');
+            if (rateLabel) rateLabel.textContent = `${s.taxRate || 35} %`;
+            setVal('settingsKuLimit', s.kuLimit || 25000);
+            const t1 = document.getElementById('settingsTrainerToggle');
+            const t2 = document.getElementById('dashboardTrainerToggle');
+            if (t1) t1.checked = !!s.trainerAllowanceEnabled;
+            if (t2) t2.checked = !!s.trainerAllowanceEnabled;
+
+            setVal('setSenderName', sp.name);
+            setVal('setSenderAddress', sp.address);
+            setVal('setSenderEmail', sp.email);
+            setVal('setSenderPhone', sp.phone);
+            setVal('setSenderTaxNo', sp.taxNo);
+            setVal('setSenderBankOwner', sp.bankOwner);
+            setVal('setSenderIban', sp.iban);
+            setVal('setSenderBic', sp.bic);
+            setVal('setSenderFooter', sp.footer);
+
+            setVal('invSenderName', sp.name);
+            setVal('invSenderAddress', sp.address);
+            setVal('invSenderEmail', sp.email);
+            setVal('invSenderPhone', sp.phone);
+            setVal('invSenderTaxNo', sp.taxNo);
+            setVal('invSenderBankOwner', sp.bankOwner);
+            setVal('invSenderIban', sp.iban);
+            setVal('invSenderBic', sp.bic);
+        }
+
+        function renderDashboard() {
+            const yearBookings = getFilteredYearBookings();
+            const incRows = yearBookings.filter(b => b.type === 'income');
+            const expRows = yearBookings.filter(b => b.type === 'expense');
+            const inc = incRows.reduce((s, b) => s + Number(b.amount || 0), 0);
+            const exp = expRows.reduce((s, b) => s + Number(b.amount || 0), 0);
+            const profit = inc - exp;
+            const taxRate = Number(state.settings.taxRate || 35);
+            const trainerEnabled = !!state.settings.trainerAllowanceEnabled;
+            const taxableProfit = trainerEnabled ? Math.max(0, profit - 3000) : Math.max(0, profit);
+            const taxReserve = taxableProfit * (taxRate / 100);
+
+            document.getElementById('kpiIncome').textContent = fmtEuro(inc);
+            document.getElementById('kpiIncomeCount').textContent = `${incRows.length} Buchungen im Jahr`;
+            document.getElementById('kpiExpenses').textContent = fmtEuro(exp);
+            document.getElementById('kpiExpensesCount').textContent = `${expRows.length} Buchungen im Jahr`;
+            document.getElementById('kpiProfit').textContent = fmtEuro(profit);
+            document.getElementById('kpiTaxReserve').textContent = fmtEuro(taxReserve);
+            document.getElementById('kpiTaxRateLabel').textContent = `${taxRate} %`;
+            document.getElementById('chartYearBadge').textContent = state.selectedYear;
+
+            // Kleinunternehmer Progress
+            const kuLimit = Number(state.settings.kuLimit || 25000);
+            const kuPct = Math.min(100, Math.round((inc / kuLimit) * 100));
+            document.getElementById('kuLimitYear').textContent = state.selectedYear;
+            document.getElementById('kuLimitVal').textContent = fmtEuro(kuLimit);
+            document.getElementById('kuProgressBar').style.width = `${kuPct}%`;
+            document.getElementById('kuCurrentText').textContent = `${fmtEuro(inc)} genutzt`;
+            document.getElementById('kuPercentText').textContent = `${kuPct} %`;
+
+            // Trainer Allowance
+            const tContainer = document.getElementById('trainerProgressContainer');
+            const tBar = document.getElementById('trainerProgressBar');
+            const tUsed = Math.min(3000, inc);
+            tContainer.classList.toggle('opacity-50', !trainerEnabled);
+            tBar.style.width = trainerEnabled ? `${Math.min(100, Math.round((tUsed / 3000) * 100))}%` : '0%';
+            document.getElementById('trainerCurrentText').textContent = `${fmtEuro(trainerEnabled ? tUsed : 0)} / 3.000,00 €`;
+            document.getElementById('trainerStatusText').textContent = trainerEnabled ? 'Aktiv' : 'Deaktiviert';
+
+            // Recent Bookings
+            const recentEl = document.getElementById('recentBookingsList');
+            const recent = yearBookings.slice(0, 5);
+            if (!recent.length) {
+                recentEl.innerHTML = `<div class="p-6 text-center text-xs text-slate-400">Noch keine Buchungen für ${state.selectedYear} vorhanden.</div>`;
+            } else {
+                recentEl.innerHTML = recent.map(b => `
+                    <div class="px-5 py-3 flex items-center justify-between gap-3 hover:bg-slate-50 transition">
+                        <div class="min-w-0">
+                            <p class="text-sm font-medium text-slate-900 truncate">${escapeHtml(b.description)}</p>
+                            <p class="text-xs text-slate-500">${fmtDate(b.date)} &bull; ${escapeHtml(b.category)}</p>
+                        </div>
+                        <span class="text-sm font-bold whitespace-nowrap ${b.type === 'income' ? 'text-emerald-600' : 'text-rose-600'}">
+                            ${b.type === 'expense' ? '-' : '+'}${fmtEuro(b.amount)}
+                        </span>
+                    </div>
+                `).join('');
+            }
+
+            // Monthly Chart
+            const canvas = document.getElementById('monthlyChart');
+            if (canvas && window.Chart) {
+                const incByMonth = Array(12).fill(0);
+                const expByMonth = Array(12).fill(0);
+                yearBookings.forEach(b => {
+                    const m = parseInt(String(b.date || '').split('-')[1], 10) - 1;
+                    if (m >= 0 && m < 12) {
+                        if (b.type === 'income') incByMonth[m] += Number(b.amount || 0);
+                        else expByMonth[m] += Number(b.amount || 0);
+                    }
+                });
+                if (monthlyChartInstance) monthlyChartInstance.destroy();
+                monthlyChartInstance = new Chart(canvas, {
+                    type: 'bar',
+                    data: {
+                        labels: ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'],
+                        datasets: [
+                            { label: 'Einnahmen', data: incByMonth, backgroundColor: '#10b981', borderRadius: 6 },
+                            { label: 'Ausgaben', data: expByMonth, backgroundColor: '#f43f5e', borderRadius: 6 }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: { legend: { position: 'bottom' } },
+                        scales: { y: { beginAtZero: true } }
+                    }
+                });
+            }
+        }
+
+        window.renderBookings = () => {
+            const tbody = document.getElementById('bookingsTableBody');
+            const empty = document.getElementById('emptyBookingsState');
+            if (!tbody || !empty) return;
+
+            const q = (document.getElementById('filterSearch')?.value || '').toLowerCase();
+            const type = document.getElementById('filterType')?.value || 'all';
+            const month = document.getElementById('filterMonth')?.value || 'all';
+            const cat = document.getElementById('filterCategory')?.value || 'all';
+
+            const rows = getFilteredYearBookings().filter(b => {
+                if (type !== 'all' && b.type !== type) return false;
+                if (month !== 'all' && String(b.date || '').split('-')[1] !== month) return false;
+                if (cat !== 'all' && b.category !== cat) return false;
+                if (q && !(`${b.description} ${b.category} ${b.invoiceNo || ''}`).toLowerCase().includes(q)) return false;
+                return true;
+            });
+
+            if (!rows.length) {
+                tbody.innerHTML = '';
+                empty.classList.remove('hidden');
+                return;
+            }
+            empty.classList.add('hidden');
+            tbody.innerHTML = rows.map(b => {
+                const hasReceipt = state.receipts.some(r => r.bookingId === b.id);
+                return `
+                    <tr class="hover:bg-slate-50 transition">
+                        <td class="px-4 py-3 text-slate-600 whitespace-nowrap">${fmtDate(b.date)}</td>
+                        <td class="px-4 py-3 font-medium text-slate-900">${escapeHtml(b.description)}${b.invoiceNo ? ` <span class="text-xs text-slate-400">(${escapeHtml(b.invoiceNo)})</span>` : ''}</td>
+                        <td class="px-4 py-3 text-xs text-slate-600">${escapeHtml(b.category)}</td>
+                        <td class="px-4 py-3 text-xs text-slate-500 hidden sm:table-cell">${escapeHtml(b.payment || '—')}</td>
+                        <td class="px-4 py-3 text-center">${hasReceipt ? '<span class="text-emerald-600 font-semibold text-xs">PDF</span>' : '<span class="text-slate-300">—</span>'}</td>
+                        <td class="px-4 py-3 text-right font-bold whitespace-nowrap ${b.type === 'income' ? 'text-emerald-600' : 'text-rose-600'}">${b.type === 'expense' ? '-' : '+'}${fmtEuro(b.amount)}</td>
+                        <td class="px-4 py-3 text-right whitespace-nowrap">
+                            <button onclick="editBooking('${b.id}')" class="text-slate-400 hover:text-blue-600 p-1.5 rounded-lg" title="Bearbeiten"><i data-lucide="pencil" class="w-4 h-4"></i></button>
+                            <button onclick="deleteBooking('${b.id}')" class="text-slate-400 hover:text-rose-600 p-1.5 rounded-lg" title="Löschen"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+            lucide.createIcons();
+        };
+
+        function renderAll() {
+            populateCategoryFilters();
+            syncSettingsUI();
+            renderDashboard();
+            renderBookings();
+            renderReceipts();
+            renderInvoicesTable();
+            renderSalaries();
+            renderTaxTab();
+            lucide.createIcons();
+        }
+
+        // E-Mail-Login & Registrierung UI
+        window.openAuthModal = () => {
+            const modal = document.getElementById('authModal');
+            document.getElementById('authErrorBox').classList.add('hidden');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            lucide.createIcons();
+        };
+
+        window.closeAuthModal = () => {
+            const modal = document.getElementById('authModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        };
+
+        window.setAuthMode = (mode) => {
+            document.getElementById('authMode').value = mode;
+            const loginBtn = document.getElementById('authModeLoginBtn');
+            const regBtn = document.getElementById('authModeRegisterBtn');
+            const title = document.getElementById('authModalTitle');
+            const submit = document.getElementById('authSubmitBtn');
+            document.getElementById('authErrorBox').classList.add('hidden');
+
+            if (mode === 'login') {
+                loginBtn.className = 'py-2 rounded-lg text-sm font-semibold bg-emerald-600 text-white shadow-sm transition';
+                regBtn.className = 'py-2 rounded-lg text-sm font-semibold text-slate-600 hover:bg-slate-200 transition';
+                title.textContent = 'Anmelden';
+                submit.textContent = 'Anmelden';
+            } else {
+                regBtn.className = 'py-2 rounded-lg text-sm font-semibold bg-emerald-600 text-white shadow-sm transition';
+                loginBtn.className = 'py-2 rounded-lg text-sm font-semibold text-slate-600 hover:bg-slate-200 transition';
+                title.textContent = 'Konto erstellen';
+                submit.textContent = 'Registrieren';
+            }
+        };
+
+        window.handleEmailAuth = async (e) => {
+            e.preventDefault();
+            const mode = document.getElementById('authMode').value;
+            const email = document.getElementById('authEmail').value.trim();
+            const password = document.getElementById('authPassword').value;
+            const errBox = document.getElementById('authErrorBox');
+            const submitBtn = document.getElementById('authSubmitBtn');
+
+            errBox.classList.add('hidden');
+            submitBtn.disabled = true;
+
+            try {
+                if (mode === 'register') {
+                    await createUserWithEmailAndPassword(auth, email, password);
+                    showToast('Konto erstellt & erfolgreich angemeldet!');
+                } else {
+                    await signInWithEmailAndPassword(auth, email, password);
+                    showToast('Erfolgreich angemeldet!');
+                }
+                document.getElementById('authForm').reset();
+            } catch (err) {
+                console.error(err);
+                let msg = 'Anmeldung fehlgeschlagen. Bitte prüfe E-Mail und Passwort.';
+                if (err.code === 'auth/email-already-in-use') msg = 'Diese E-Mail-Adresse ist bereits registriert.';
+                else if (err.code === 'auth/weak-password') msg = 'Das Passwort muss mindestens 6 Zeichen lang sein.';
+                else if (err.code === 'auth/invalid-credential' || err.code === 'auth/wrong-password' || err.code === 'auth/user-not-found') {
+                    msg = 'E-Mail oder Passwort ist falsch.';
+                }
+                errBox.textContent = msg;
+                errBox.classList.remove('hidden');
+            } finally {
+                submitBtn.disabled = false;
+            }
+        };
+
+        window.handleSignOut = async () => {
+            try {
+                await signOut(auth);
+                state.bookings = [];
+                state.receipts = [];
+                state.invoices = [];
+                state.salaries = [];
+                renderAll();
+                showToast('Erfolgreich abgemeldet.');
+            } catch (err) {
+                console.error(err);
+                showToast('Fehler beim Abmelden.', 'error');
+            }
+        };
+
+        window.saveBooking = async (e) => {
+            e.preventDefault();
+            const id = document.getElementById('bookingId').value;
+            const payload = {
+                type: document.getElementById('bookingType').value,
+                date: document.getElementById('bookingDate').value,
+                amount: parseFloat(document.getElementById('bookingAmount').value),
+                category: document.getElementById('bookingCategory').value,
+                payment: document.getElementById('bookingPayment').value,
+                description: document.getElementById('bookingDescription').value.trim(),
+                invoiceNo: document.getElementById('bookingInvoiceNo').value.trim(),
+                updatedAt: new Date().toISOString()
+            };
+
+            try {
+                if (db && currentUser) {
+                    if (id) {
+                        await updateDoc(doc(db, 'artifacts', appId, 'users', currentUser.uid, 'bookings', id), payload);
+                        showToast('Buchung aktualisiert.');
+                    } else {
+                        await addDoc(collection(db, 'artifacts', appId, 'users', currentUser.uid, 'bookings'), payload);
+                        showToast('Buchung gespeichert.');
+                    }
+                } else {
+                    if (id) {
+                        const idx = state.bookings.findIndex(b => b.id === id);
+                        if (idx > -1) state.bookings[idx] = { id, ...payload };
+                    } else {
+                        state.bookings.unshift({ id: 'loc-' + Date.now(), ...payload });
+                    }
+                    renderAll();
+                    showToast('Buchung lokal gespeichert.');
+                }
+                closeBookingModal();
+            } catch (err) {
+                console.error(err);
+                showToast('Fehler beim Speichern der Buchung.', 'error');
+            }
+        };
+
+        window.editBooking = (id) => {
+            const b = state.bookings.find(x => x.id === id);
+            if (!b) return;
+            document.getElementById('bookingId').value = b.id;
+            document.getElementById('bookingModalTitle').textContent = 'Buchung bearbeiten';
+            setBookingType(b.type);
+            document.getElementById('bookingDate').value = b.date;
+            document.getElementById('bookingAmount').value = b.amount;
+            document.getElementById('bookingCategory').value = b.category;
+            document.getElementById('bookingPayment').value = b.payment || 'Überweisung';
+            document.getElementById('bookingDescription').value = b.description;
+            document.getElementById('bookingInvoiceNo').value = b.invoiceNo || '';
+            checkGwgHint();
+            const modal = document.getElementById('bookingModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        };
+
+        window.deleteBooking = async (id) => {
+            try {
+                if (db && currentUser) {
+                    await deleteDoc(doc(db, 'artifacts', appId, 'users', currentUser.uid, 'bookings', id));
+                } else {
+                    state.bookings = state.bookings.filter(b => b.id !== id);
+                    renderAll();
+                }
+                showToast('Buchung gelöscht.');
+            } catch (err) {
+                console.error(err);
+                showToast('Fehler beim Löschen.', 'error');
+            }
+        };
+
+        // Pauschalen Modal Logic
+        window.openPauschaleModal = (mode) => {
+            state.pauschaleMode = mode;
+            document.getElementById('pauschaleHomeoffice').classList.toggle('hidden', mode !== 'homeoffice');
+            document.getElementById('pauschaleTravel').classList.toggle('hidden', mode !== 'travel');
+            document.getElementById('pauschaleModalTitle').textContent = mode === 'homeoffice' ? 'Homeoffice-Pauschale' : 'Fahrtkosten-Rechner';
+            calcPauschale();
+            const modal = document.getElementById('pauschaleModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        };
+
+        window.closePauschaleModal = () => {
+            const modal = document.getElementById('pauschaleModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        };
+
+        window.calcPauschale = () => {
+            let total = 0;
+            if (state.pauschaleMode === 'homeoffice') {
+                const days = Math.min(210, Math.max(0, parseInt(document.getElementById('hoDaysInput').value || 0, 10)));
+                total = days * 6;
+            } else {
+                const km = Math.max(0, parseFloat(document.getElementById('travelKmInput').value || 0));
+                const trips = Math.max(1, parseInt(document.getElementById('travelTripsInput').value || 1, 10));
+                const factor = document.getElementById('travelRoundTrip').checked ? 2 : 1;
+                total = km * factor * trips * 0.30;
+            }
+            document.getElementById('pauschaleResultAmount').textContent = fmtEuro(total);
+            return total;
+        };
+
+        window.applyPauschaleToBooking = () => {
+            const amount = calcPauschale();
+            closePauschaleModal();
+            openBookingModal();
+            setBookingType('expense');
+            document.getElementById('bookingAmount').value = amount.toFixed(2);
+            document.getElementById('bookingInvoiceNo').value = '';
+            if (state.pauschaleMode === 'homeoffice') {
+                const days = document.getElementById('hoDaysInput').value;
+                document.getElementById('bookingCategory').value = 'Homeoffice-Pauschale';
+                document.getElementById('bookingDescription').value = `Homeoffice-Pauschale (${days} Tage × 6 €)`;
+            } else {
+                const km = document.getElementById('travelKmInput').value;
+                const trips = document.getElementById('travelTripsInput').value;
+                const rt = document.getElementById('travelRoundTrip').checked ? 'Hin & Rück' : 'Einfach';
+                document.getElementById('bookingCategory').value = 'Fahrtkosten/Kilometerpauschale';
+                document.getElementById('bookingDescription').value = `Fahrtkosten (${trips}× ${km} km, ${rt} à 0,30 €)`;
+            }
+        };
+
+        // Scanner & PDF Logic
+        window.handleScannerFileSelect = (event) => {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                // Compress image slightly to fit comfortably in Firestore document limits
+                const img = new Image();
+                img.onload = () => {
+                    const canvas = document.createElement('canvas');
+                    const maxDim = 1000;
+                    let w = img.width;
+                    let h = img.height;
+                    if (w > maxDim || h > maxDim) {
+                        if (w > h) { h = Math.round(h * maxDim / w); w = maxDim; }
+                        else { w = Math.round(w * maxDim / h); h = maxDim; }
+                    }
+                    canvas.width = w;
+                    canvas.height = h;
+                    canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+                    state.scannerDataUrl = canvas.toDataURL('image/jpeg', 0.72);
+                    document.getElementById('scannerPreviewImg').src = state.scannerDataUrl;
+                    document.getElementById('scannerTitle').value = file.name.replace(/\.[^/.]+$/, '');
+                    document.getElementById('scannerPreviewArea').classList.remove('hidden');
+                    populateScannerBookingDropdown();
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        };
+
+        window.clearScannerPreview = () => {
+            state.scannerDataUrl = null;
+            document.getElementById('scannerPreviewArea').classList.add('hidden');
+            document.getElementById('scannerFileInput').value = '';
+        };
+
+        function populateScannerBookingDropdown() {
+            const sel = document.getElementById('scannerBookingLink');
+            const options = state.bookings.slice(0, 30).map(b =>
+                `<option value="${b.id}">${fmtDate(b.date)} – ${escapeHtml(b.description)} (${fmtEuro(b.amount)})</option>`
+            ).join('');
+            sel.innerHTML = `<option value="">-- Nur als Beleg-PDF speichern / später zuordnen --</option>` + options;
+        }
+
+        function createPdfFromImage(dataUrl, title) {
+            const { jsPDF } = window.jspdf;
+            const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+            pdf.setFontSize(11);
+            pdf.text(title || 'Beleg', 14, 15);
+            pdf.addImage(dataUrl, 'JPEG', 14, 22, 182, 0);
+            return pdf;
+        }
+
+        window.downloadScannerPdfOnly = () => {
+            if (!state.scannerDataUrl) return;
+            const title = document.getElementById('scannerTitle').value.trim() || 'Beleg';
+            const pdf = createPdfFromImage(state.scannerDataUrl, title);
+            pdf.save(`${title.replace(/\s+/g, '_')}.pdf`);
+            showToast('PDF heruntergeladen.');
+        };
+
+        window.convertAndSaveScannerPdf = async () => {
+            if (!state.scannerDataUrl) return;
+            const title = document.getElementById('scannerTitle').value.trim() || `Beleg_${fmtDate(new Date().toISOString().split('T')[0])}`;
+            const bookingId = document.getElementById('scannerBookingLink').value;
+            const payload = {
+                title,
+                bookingId: bookingId || null,
+                imageDataUrl: state.scannerDataUrl,
+                createdAt: new Date().toISOString()
+            };
+
+            try {
+                if (db && currentUser) {
+                    await addDoc(collection(db, 'artifacts', appId, 'users', currentUser.uid, 'receipts'), payload);
+                    showToast('Beleg als PDF-fähiges Dokument gespeichert!');
+                } else {
+                    state.receipts.unshift({ id: 'rec-' + Date.now(), ...payload });
+                    renderAll();
+                    showToast('Beleg lokal gespeichert!');
+                }
+                clearScannerPreview();
+            } catch (err) {
+                console.error(err);
+                showToast('Beleg zu groß oder Speicherfehler. Bitte erneut versuchen.', 'error');
+            }
+        };
+
+        function renderReceipts() {
+            const container = document.getElementById('receiptsList');
+            document.getElementById('receiptsCountBadge').textContent = `${state.receipts.length} Beleg${state.receipts.length === 1 ? '' : 'e'}`;
+            if (!state.receipts.length) {
+                container.innerHTML = `<div class="text-center py-8 text-xs text-slate-400">Noch keine Belege gescannt.</div>`;
+                return;
+            }
+            container.innerHTML = state.receipts.map(r => {
+                const booking = state.bookings.find(b => b.id === r.bookingId);
+                return `
+                    <div class="flex items-center gap-3 p-3 rounded-xl border border-slate-200 hover:bg-slate-50 transition">
+                        <img src="${r.imageDataUrl}" alt="${escapeHtml(r.title)}" onclick="openReceiptView('${r.id}')" class="w-12 h-12 rounded-lg object-cover border border-slate-200 cursor-pointer shrink-0 bg-slate-100">
+                        <div class="flex-1 min-w-0">
+                            <p class="text-sm font-semibold text-slate-900 truncate">${escapeHtml(r.title)}</p>
+                            <p class="text-xs text-slate-500 truncate">${booking ? `Buchung: ${escapeHtml(booking.description)}` : 'Ohne Buchungsverknüpfung'}</p>
+                        </div>
+                        <div class="flex items-center gap-1">
+                            <button onclick="openReceiptView('${r.id}')" class="p-2 text-blue-600 hover:bg-blue-50 rounded-lg" title="Ansehen / PDF">
+                                <i data-lucide="eye" class="w-4 h-4"></i>
+                            </button>
+                            <button onclick="deleteReceipt('${r.id}')" class="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg" title="Löschen">
+                                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        window.openReceiptView = (id) => {
+            const rec = state.receipts.find(r => r.id === id);
+            if (!rec) return;
+            state.currentViewReceipt = rec;
+            document.getElementById('receiptViewTitle').textContent = rec.title;
+            document.getElementById('receiptViewImg').src = rec.imageDataUrl;
+            const modal = document.getElementById('receiptViewModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        };
+
+        window.closeReceiptViewModal = () => {
+            const modal = document.getElementById('receiptViewModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        };
+
+        window.downloadCurrentReceiptPdf = () => {
+            if (!state.currentViewReceipt) return;
+            const pdf = createPdfFromImage(state.currentViewReceipt.imageDataUrl, state.currentViewReceipt.title);
+            pdf.save(`${state.currentViewReceipt.title.replace(/\s+/g, '_')}.pdf`);
+            showToast('PDF wird heruntergeladen.');
+        };
+
+        window.deleteReceipt = async (id) => {
+            try {
+                if (db && currentUser) {
+                    await deleteDoc(doc(db, 'artifacts', appId, 'users', currentUser.uid, 'receipts', id));
+                } else {
+                    state.receipts = state.receipts.filter(r => r.id !== id);
+                    renderAll();
+                }
+                showToast('Beleg entfernt.');
+            } catch (err) {
+                console.error(err);
+                showToast('Fehler beim Löschen des Belegs.', 'error');
+            }
+        };
+
+        // Tax & EÜR Tab
+        function renderTaxTab() {
+            document.getElementById('eurYearTitle').textContent = state.selectedYear;
+            const yearBookings = getFilteredYearBookings();
+            const incSum = yearBookings.filter(b => b.type === 'income').reduce((s, b) => s + Number(b.amount || 0), 0);
+            const expByCat = {};
+            let expSum = 0;
+            yearBookings.filter(b => b.type === 'expense').forEach(b => {
+                expSum += Number(b.amount || 0);
+                expByCat[b.category] = (expByCat[b.category] || 0) + Number(b.amount || 0);
+            });
+            const profit = incSum - expSum;
+
+            let html = `
+                <div class="flex justify-between py-2 border-b border-slate-100 font-semibold text-emerald-700">
+                    <span>Betriebseinnahmen gesamt</span>
+                    <span>${fmtEuro(incSum)}</span>
+                </div>
+            `;
+            Object.entries(expByCat).forEach(([cat, val]) => {
+                html += `
+                    <div class="flex justify-between py-1.5 text-slate-600 text-xs sm:text-sm pl-2">
+                        <span>– ${escapeHtml(cat)}</span>
+                        <span>${fmtEuro(val)}</span>
+                    </div>
+                `;
+            });
+            html += `
+                <div class="flex justify-between py-2 border-t border-slate-200 font-semibold text-rose-600">
+                    <span>Betriebsausgaben gesamt</span>
+                    <span>-${fmtEuro(expSum)}</span>
+                </div>
+                <div class="flex justify-between py-3 px-3 bg-slate-900 text-white rounded-xl font-bold mt-2">
+                    <span>Gewinn / Verlust (EÜR)</span>
+                    <span class="${profit >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${fmtEuro(profit)}</span>
+                </div>
+            `;
+            document.getElementById('eurSummaryTable').innerHTML = html;
+
+            // Checklist
+            const cl = state.settings.checklist || DEFAULT_CHECKLIST;
+            document.getElementById('taxChecklist').innerHTML = cl.map(item => `
+                <label class="flex items-start gap-3 p-2.5 rounded-xl hover:bg-slate-50 cursor-pointer border border-transparent hover:border-slate-200 transition">
+                    <input type="checkbox" ${item.done ? 'checked' : ''} onchange="toggleChecklistItem('${item.id}')" class="w-4 h-4 accent-emerald-600 mt-0.5 rounded shrink-0">
+                    <span class="text-sm ${item.done ? 'line-through text-slate-400' : 'text-slate-700'}">${escapeHtml(item.text)}</span>
+                </label>
+            `).join('');
+        }
+
+        window.toggleChecklistItem = async (id) => {
+            const cl = (state.settings.checklist || DEFAULT_CHECKLIST).map(item =>
+                item.id === id ? { ...item, done: !item.done } : item
+            );
+            state.settings.checklist = cl;
+            await persistSettings();
+            renderTaxTab();
+        };
+
+        window.copyTaxClause = () => {
+            const text = 'Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.';
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+            showToast('Steuerhinweis in die Zwischenablage kopiert!');
+        };
+
+        window.exportCSV = () => {
+            const rows = getFilteredYearBookings();
+            if (!rows.length) {
+                showToast('Keine Buchungen für den Export vorhanden.', 'warning');
+                return;
+            }
+            const header = ['Datum', 'Typ', 'Kategorie', 'Beschreibung', 'Zahlungsart', 'Rechnungsnummer', 'Betrag_EUR'];
+            const csvLines = [header.join(';')];
+            rows.forEach(b => {
+                const line = [
+                    fmtDate(b.date),
+                    b.type === 'income' ? 'Einnahme' : 'Ausgabe',
+                    `"${(b.category || '').replace(/"/g, '""')}"`,
+                    `"${(b.description || '').replace(/"/g, '""')}"`,
+                    b.payment || '',
+                    b.invoiceNo || '',
+                    (b.type === 'expense' ? '-' : '') + Number(b.amount || 0).toFixed(2).replace('.', ',')
+                ];
+                csvLines.push(line.join(';'));
+            });
+            const blob = new Blob(["\uFEFF" + csvLines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `LehrerBuch_EUER_${state.selectedYear}.csv`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast(`CSV für ${state.selectedYear} exportiert (ELSTER-kompatibel).`);
+        };
+
+        window.exportEuerPdf = () => {
+            const { jsPDF } = window.jspdf;
+            const pdf = new jsPDF();
+            const yearBookings = getFilteredYearBookings();
+            const inc = yearBookings.filter(b => b.type === 'income').reduce((s, b) => s + Number(b.amount || 0), 0);
+            const exp = yearBookings.filter(b => b.type === 'expense').reduce((s, b) => s + Number(b.amount || 0), 0);
+
+            pdf.setFontSize(18);
+            pdf.text(`Einnahmenüberschussrechnung (EÜR) ${state.selectedYear}`, 14, 20);
+            pdf.setFontSize(10);
+            pdf.setTextColor(100);
+            pdf.text(`Erstellt mit LehrerBuch EÜR am ${fmtDate(new Date().toISOString().split('T')[0])}`, 14, 27);
+
+            pdf.setTextColor(0);
+            pdf.setFontSize(12);
+            pdf.text(`Gesamteinnahmen: ${fmtEuro(inc)}`, 14, 40);
+            pdf.text(`Gesamtausgaben:  ${fmtEuro(exp)}`, 14, 48);
+            pdf.setFont(undefined, 'bold');
+            pdf.text(`Gewinn / Verlust: ${fmtEuro(inc - exp)}`, 14, 58);
+            pdf.setFont(undefined, 'normal');
+
+            let y = 72;
+            pdf.setFontSize(10);
+            pdf.text('Datum | Typ | Kategorie | Beschreibung | Betrag', 14, y);
+            y += 6;
+            pdf.line(14, y - 3, 196, y - 3);
+
+            yearBookings.forEach(b => {
+                if (y > 280) { pdf.addPage(); y = 20; }
+                const line = `${fmtDate(b.date)} | ${b.type === 'income' ? 'EIN' : 'AUS'} | ${b.category} | ${b.description} | ${b.type === 'expense' ? '-' : ''}${fmtEuro(b.amount)}`;
+                pdf.text(line.slice(0, 95), 14, y);
+                y += 6;
+            });
+
+            pdf.save(`EUER_Bericht_${state.selectedYear}.pdf`);
+            showToast('EÜR-Bericht als PDF gespeichert.');
+        };
+
+        // Settings
+        window.toggleTrainerAllowance = async (enabled) => {
+            state.settings.trainerAllowanceEnabled = enabled;
+            document.getElementById('settingsTrainerToggle').checked = enabled;
+            await persistSettings();
+            renderDashboard();
+            showToast(enabled ? 'Übungsleiterfreibetrag aktiviert.' : 'Übungsleiterfreibetrag deaktiviert.');
+        };
+
+        window.saveSettings = async () => {
+            state.settings.taxRate = parseInt(document.getElementById('settingsTaxRate').value, 10) || 35;
+            state.settings.kuLimit = parseFloat(document.getElementById('settingsKuLimit').value) || 25000;
+            state.settings.trainerAllowanceEnabled = document.getElementById('settingsTrainerToggle').checked;
+            document.getElementById('dashboardTrainerToggle').checked = state.settings.trainerAllowanceEnabled;
+            await persistSettings();
+            renderDashboard();
+            showToast('Einstellungen gespeichert.');
+        };
+
+        async function persistSettings() {
+            if (db && currentUser) {
+                await setDoc(doc(db, 'artifacts', appId, 'users', currentUser.uid, 'settings', 'general'), state.settings, { merge: true });
+            }
+        }
+
+        // ================= RECHNUNGS-GENERATOR =================
+        function getTaxClause(mode) {
+            if (mode === 'bildung') return 'Umsatzsteuerfreie Bildungsleistung gemäß § 4 Nr. 21 UStG.';
+            if (mode === 'ust19') return 'Enthält 19 % gesetzliche Umsatzsteuer.';
+            return 'Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.';
+        }
+
+        function suggestNextInvoiceNumber() {
+            const el = document.getElementById('invNumber');
+            if (!el) return;
+            const year = state.selectedYear;
+            const count = state.invoices.filter(inv => (inv.number || '').startsWith(`RE-${year}`)).length;
+            const next = String(count + 1).padStart(3, '0');
+            if (!el.value || el.value.startsWith(`RE-${year}-`)) {
+                el.value = `RE-${year}-${next}`;
+            }
+        }
+
+        window.syncSenderFromInvoiceForm = () => {
+            state.settings.senderProfile = {
+                ...state.settings.senderProfile,
+                name: document.getElementById('invSenderName').value.trim(),
+                address: document.getElementById('invSenderAddress').value.trim(),
+                email: document.getElementById('invSenderEmail').value.trim(),
+                phone: document.getElementById('invSenderPhone').value.trim(),
+                taxNo: document.getElementById('invSenderTaxNo').value.trim(),
+                bankOwner: document.getElementById('invSenderBankOwner').value.trim(),
+                iban: document.getElementById('invSenderIban').value.trim(),
+                bic: document.getElementById('invSenderBic').value.trim()
+            };
+            renderInvoicePreview();
+        };
+
+        window.saveSenderProfile = async () => {
+            window.syncSenderFromInvoiceForm();
+            await persistSettings();
+            syncSettingsUI();
+            showToast('Absenderprofil gespeichert!');
+        };
+
+        window.saveSenderProfileFromSettings = async () => {
+            state.settings.senderProfile = {
+                name: document.getElementById('setSenderName').value.trim(),
+                address: document.getElementById('setSenderAddress').value.trim(),
+                email: document.getElementById('setSenderEmail').value.trim(),
+                phone: document.getElementById('setSenderPhone').value.trim(),
+                taxNo: document.getElementById('setSenderTaxNo').value.trim(),
+                bankOwner: document.getElementById('setSenderBankOwner').value.trim(),
+                iban: document.getElementById('setSenderIban').value.trim(),
+                bic: document.getElementById('setSenderBic').value.trim(),
+                footer: document.getElementById('setSenderFooter').value.trim()
+            };
+            await persistSettings();
+            syncSettingsUI();
+            showToast('Absenderprofil in der Cloud gespeichert!');
+        };
+
+        window.renderInvoiceItems = () => {
+            const container = document.getElementById('invoiceItemsContainer');
+            if (!container) return;
+            container.innerHTML = state.invoiceItems.map((item, idx) => `
+                <div class="grid grid-cols-12 gap-2 items-center bg-slate-50 p-2.5 rounded-xl border border-slate-200">
+                    <input type="text" value="${escapeHtml(item.description)}" oninput="updateInvoiceItem(${idx}, 'description', this.value)" placeholder="Beschreibung" class="col-span-12 sm:col-span-6 text-xs sm:text-sm border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    <input type="number" step="0.5" min="0" value="${item.qty}" oninput="updateInvoiceItem(${idx}, 'qty', this.value)" placeholder="Std." class="col-span-4 sm:col-span-2 text-xs sm:text-sm border border-slate-300 rounded-lg px-2 py-1.5 bg-white text-center focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    <input type="number" step="0.01" min="0" value="${item.price}" oninput="updateInvoiceItem(${idx}, 'price', this.value)" placeholder="€" class="col-span-6 sm:col-span-3 text-xs sm:text-sm border border-slate-300 rounded-lg px-2 py-1.5 bg-white text-right focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    <button type="button" onclick="removeInvoiceItem(${idx})" class="col-span-2 sm:col-span-1 text-slate-400 hover:text-rose-600 flex justify-center p-1" title="Zeile löschen">
+                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            `).join('');
+            lucide.createIcons();
+        };
+
+        window.addInvoiceItem = () => {
+            state.invoiceItems.push({ description: 'Privatunterricht', qty: 1, price: 40 });
+            renderInvoiceItems();
+            renderInvoicePreview();
+        };
+
+        window.removeInvoiceItem = (idx) => {
+            if (state.invoiceItems.length <= 1) return;
+            state.invoiceItems.splice(idx, 1);
+            renderInvoiceItems();
+            renderInvoicePreview();
+        };
+
+        window.updateInvoiceItem = (idx, field, val) => {
+            if (field === 'description') state.invoiceItems[idx].description = val;
+            else state.invoiceItems[idx][field] = parseFloat(val) || 0;
+            renderInvoicePreview();
+        };
+
+        function collectCurrentInvoiceData() {
+            const sp = state.settings.senderProfile || {};
+            const number = document.getElementById('invNumber')?.value.trim() || `RE-${state.selectedYear}-001`;
+            const date = document.getElementById('invDate')?.value || new Date().toISOString().split('T')[0];
+            const servicePeriod = document.getElementById('invServicePeriod')?.value.trim() || '';
+            const dueDays = parseInt(document.getElementById('invDueDays')?.value || 14, 10);
+            const clientName = document.getElementById('invClientName')?.value.trim() || 'Kunde / Schüler';
+            const clientAddress = document.getElementById('invClientAddress')?.value.trim() || '';
+            const clientEmail = document.getElementById('invClientEmail')?.value.trim() || '';
+            const taxMode = document.getElementById('invTaxMode')?.value || 'kleinunternehmer';
+            const items = state.invoiceItems.map(i => ({ ...i }));
+            const subtotal = items.reduce((s, i) => s + (Number(i.qty || 0) * Number(i.price || 0)), 0);
+            const taxAmount = taxMode === 'ust19' ? subtotal * 0.19 : 0;
+            const total = subtotal + taxAmount;
+
+            const dueDateObj = new Date(date + 'T00:00:00');
+            dueDateObj.setDate(dueDateObj.getDate() + (isNaN(dueDays) ? 14 : dueDays));
+            const dueDate = dueDateObj.toISOString().split('T')[0];
+
+            return {
+                number, date, dueDate, dueDays, servicePeriod,
+                clientName, clientAddress, clientEmail,
+                taxMode, items, subtotal, taxAmount, total,
+                sender: { ...sp }
+            };
+        }
+
+        window.renderInvoicePreview = () => {
+            const container = document.getElementById('invoiceLivePreview');
+            if (!container) return;
+            const inv = collectCurrentInvoiceData();
+            const sp = inv.sender;
+            document.getElementById('invPreviewTotalBadge').textContent = fmtEuro(inv.total);
+
+            const rowsHtml = inv.items.map(i => `
+                <tr class="border-b border-slate-100">
+                    <td class="py-2 pr-2">${escapeHtml(i.description || '—')}</td>
+                    <td class="py-2 text-center whitespace-nowrap">${Number(i.qty || 0)}</td>
+                    <td class="py-2 text-right whitespace-nowrap">${fmtEuro(i.price)}</td>
+                    <td class="py-2 text-right font-medium whitespace-nowrap">${fmtEuro(Number(i.qty || 0) * Number(i.price || 0))}</td>
+                </tr>
+            `).join('');
+
+            container.innerHTML = `
+                <div>
+                    <!-- Header -->
+                    <div class="flex justify-between items-start gap-4 border-b-2 border-emerald-600 pb-4 mb-6">
+                        <div>
+                            <div class="text-base font-bold text-slate-900">${escapeHtml(sp.name || 'Dein Name / Absender')}</div>
+                            <div class="text-[11px] text-slate-500">${escapeHtml(sp.address || 'Straße, PLZ Ort')}</div>
+                            <div class="text-[11px] text-slate-500">${[sp.email, sp.phone].filter(Boolean).map(escapeHtml).join(' • ')}</div>
+                            ${sp.taxNo ? `<div class="text-[11px] text-slate-500 mt-0.5">St.-Nr.: ${escapeHtml(sp.taxNo)}</div>` : ''}
+                        </div>
+                        <div class="text-right shrink-0">
+                            <div class="text-lg font-bold tracking-tight text-emerald-700">RECHNUNG</div>
+                            <div class="text-xs font-semibold text-slate-700 mt-0.5">Nr. ${escapeHtml(inv.number)}</div>
+                        </div>
+                    </div>
+
+                    <!-- Empfänger & Metadaten -->
+                    <div class="flex justify-between items-start gap-4 mb-6">
+                        <div>
+                            <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold mb-1">Rechnung an</div>
+                            <div class="font-semibold text-slate-900 text-sm">${escapeHtml(inv.clientName)}</div>
+                            ${inv.clientAddress ? `<div class="text-slate-600">${escapeHtml(inv.clientAddress)}</div>` : ''}
+                            ${inv.clientEmail ? `<div class="text-slate-500">${escapeHtml(inv.clientEmail)}</div>` : ''}
+                        </div>
+                        <div class="text-right text-[11px] space-y-1 text-slate-600 shrink-0">
+                            <div>Rechnungsdatum: <strong class="text-slate-900">${fmtDate(inv.date)}</strong></div>
+                            ${inv.servicePeriod ? `<div>Leistungszeitraum: <strong class="text-slate-900">${escapeHtml(inv.servicePeriod)}</strong></div>` : ''}
+                            <div>Zahlbar bis: <strong class="text-slate-900">${fmtDate(inv.dueDate)}</strong></div>
+                        </div>
+                    </div>
+
+                    <!-- Tabelle -->
+                    <table class="w-full text-left border-collapse mb-4">
+                        <thead>
+                            <tr class="bg-slate-50 border-y border-slate-200 text-[10px] uppercase tracking-wider text-slate-500">
+                                <th class="py-2 pr-2">Beschreibung</th>
+                                <th class="py-2 text-center">Menge</th>
+                                <th class="py-2 text-right">Einzelpreis</th>
+                                <th class="py-2 text-right">Summe</th>
+                            </tr>
+                        </thead>
+                        <tbody>${rowsHtml}</tbody>
+                    </table>
+
+                    <!-- Summenblock -->
+                    <div class="flex justify-end mb-5">
+                        <div class="w-56 space-y-1 text-xs">
+                            ${inv.taxMode === 'ust19' ? `
+                                <div class="flex justify-between text-slate-600"><span>Nettobetrag</span><span>${fmtEuro(inv.subtotal)}</span></div>
+                                <div class="flex justify-between text-slate-600"><span>19 % USt.</span><span>${fmtEuro(inv.taxAmount)}</span></div>
+                            ` : ''}
+                            <div class="flex justify-between text-sm font-bold text-slate-900 border-t-2 border-slate-900 pt-1.5">
+                                <span>Gesamtbetrag</span>
+                                <span>${fmtEuro(inv.total)}</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Steuerhinweis -->
+                    <div class="bg-emerald-50/70 border border-emerald-200/80 rounded-lg p-3 text-[11px] text-emerald-900 font-medium">
+                        ${getTaxClause(inv.taxMode)}
+                    </div>
+                </div>
+
+                <!-- Fußzeile / Bankverbindung -->
+                <div class="mt-8 pt-4 border-t border-slate-200 text-[10px] text-slate-500 flex flex-col sm:flex-row justify-between gap-2">
+                    <div>
+                        <div class="font-semibold text-slate-700 mb-0.5">Bankverbindung</div>
+                        <div>${escapeHtml(sp.bankOwner || sp.name || '—')} &bull; IBAN: ${escapeHtml(sp.iban || '—')}${sp.bic ? ` &bull; BIC: ${escapeHtml(sp.bic)}` : ''}</div>
+                    </div>
+                    <div class="sm:text-right italic">${escapeHtml(sp.footer || 'Vielen Dank für Ihr Vertrauen!')}</div>
+                </div>
+            `;
+        };
+
+        function generateInvoicePdfDoc(inv) {
+            const { jsPDF } = window.jspdf;
+            const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+            const sp = inv.sender || state.settings.senderProfile || {};
+
+            // Header Accent Line
+            pdf.setFillColor(5, 150, 105);
+            pdf.rect(0, 0, 210, 4, 'F');
+
+            // Sender
+            pdf.setFontSize(14);
+            pdf.setFont(undefined, 'bold');
+            pdf.setTextColor(15, 23, 42);
+            pdf.text(sp.name || 'Absender', 18, 22);
+
+            pdf.setFontSize(9);
+            pdf.setFont(undefined, 'normal');
+            pdf.setTextColor(100, 116, 139);
+            let sy = 27;
+            if (sp.address) { pdf.text(sp.address, 18, sy); sy += 4.5; }
+            const contact = [sp.email, sp.phone].filter(Boolean).join('  |  ');
+            if (contact) { pdf.text(contact, 18, sy); sy += 4.5; }
+            if (sp.taxNo) { pdf.text(`Steuernummer: ${sp.taxNo}`, 18, sy); }
+
+            // Title Right
+            pdf.setFontSize(20);
+            pdf.setFont(undefined, 'bold');
+            pdf.setTextColor(5, 150, 105);
+            pdf.text('RECHNUNG', 192, 22, { align: 'right' });
+            pdf.setFontSize(10);
+            pdf.setTextColor(51, 65, 85);
+            pdf.text(`Nr. ${inv.number}`, 192, 28, { align: 'right' });
+
+            // Divider
+            pdf.setDrawColor(226, 232, 240);
+            pdf.line(18, 42, 192, 42);
+
+            // Client Block
+            pdf.setFontSize(8);
+            pdf.setTextColor(148, 163, 184);
+            pdf.text('RECHNUNG AN', 18, 52);
+            pdf.setFontSize(11);
+            pdf.setFont(undefined, 'bold');
+            pdf.setTextColor(15, 23, 42);
+            pdf.text(inv.clientName || 'Kunde', 18, 58);
+            pdf.setFontSize(9);
+            pdf.setFont(undefined, 'normal');
+            pdf.setTextColor(71, 85, 105);
+            let cy = 63;
+            if (inv.clientAddress) { pdf.text(inv.clientAddress, 18, cy); cy += 4.5; }
+            if (inv.clientEmail) { pdf.text(inv.clientEmail, 18, cy); }
+
+            // Dates Right
+            pdf.setFontSize(9);
+            pdf.text(`Rechnungsdatum: ${fmtDate(inv.date)}`, 192, 54, { align: 'right' });
+            if (inv.servicePeriod) {
+                pdf.text(`Leistungszeitraum: ${inv.servicePeriod}`, 192, 59, { align: 'right' });
+            }
+            pdf.text(`Zahlbar bis: ${fmtDate(inv.dueDate)}`, 192, inv.servicePeriod ? 64 : 59, { align: 'right' });
+
+            // Table Header
+            let y = 82;
+            pdf.setFillColor(248, 250, 252);
+            pdf.rect(18, y - 5, 174, 8, 'F');
+            pdf.setFontSize(8.5);
+            pdf.setFont(undefined, 'bold');
+            pdf.setTextColor(71, 85, 105);
+            pdf.text('Beschreibung', 20, y);
+            pdf.text('Menge', 128, y, { align: 'right' });
+            pdf.text('Einzelpreis', 158, y, { align: 'right' });
+            pdf.text('Summe', 190, y, { align: 'right' });
+
+            y += 9;
+            pdf.setFont(undefined, 'normal');
+            pdf.setFontSize(9.5);
+            pdf.setTextColor(15, 23, 42);
+
+            (inv.items || []).forEach(item => {
+                if (y > 240) { pdf.addPage(); y = 25; }
+                const lineSum = Number(item.qty || 0) * Number(item.price || 0);
+                pdf.text(String(item.description || ''), 20, y);
+                pdf.text(String(item.qty || 0), 128, y, { align: 'right' });
+                pdf.text(fmtEuro(item.price), 158, y, { align: 'right' });
+                pdf.text(fmtEuro(lineSum), 190, y, { align: 'right' });
+                y += 7;
+                pdf.setDrawColor(241, 245, 249);
+                pdf.line(18, y - 3, 192, y - 3);
+            });
+
+            // Totals
+            y += 6;
+            if (inv.taxMode === 'ust19') {
+                pdf.setFontSize(9.5);
+                pdf.setTextColor(71, 85, 105);
+                pdf.text('Nettobetrag:', 158, y, { align: 'right' });
+                pdf.text(fmtEuro(inv.subtotal), 190, y, { align: 'right' });
+                y += 6;
+                pdf.text('19 % USt.:', 158, y, { align: 'right' });
+                pdf.text(fmtEuro(inv.taxAmount), 190, y, { align: 'right' });
+                y += 7;
+            }
+            pdf.setDrawColor(15, 23, 42);
+            pdf.setLineWidth(0.5);
+            pdf.line(125, y - 4, 192, y - 4);
+            pdf.setFontSize(12);
+            pdf.setFont(undefined, 'bold');
+            pdf.setTextColor(15, 23, 42);
+            pdf.text('Gesamtbetrag:', 158, y + 2, { align: 'right' });
+            pdf.text(fmtEuro(inv.total), 190, y + 2, { align: 'right' });
+
+            // Tax Clause Box
+            y += 14;
+            pdf.setFillColor(236, 253, 245);
+            pdf.rect(18, y, 174, 12, 'F');
+            pdf.setFontSize(9);
+            pdf.setFont(undefined, 'bold');
+            pdf.setTextColor(6, 78, 59);
+            pdf.text(getTaxClause(inv.taxMode), 22, y + 7.5);
+
+            // Footer / Bank Info
+            pdf.setDrawColor(226, 232, 240);
+            pdf.setLineWidth(0.2);
+            pdf.line(18, 268, 192, 268);
+            pdf.setFontSize(8.5);
+            pdf.setFont(undefined, 'bold');
+            pdf.setTextColor(51, 65, 85);
+            pdf.text('Bankverbindung:', 18, 274);
+            pdf.setFont(undefined, 'normal');
+            pdf.setTextColor(100, 116, 139);
+            const bankLine = `${sp.bankOwner || sp.name || ''}  |  IBAN: ${sp.iban || '—'}${sp.bic ? '  |  BIC: ' + sp.bic : ''}`;
+            pdf.text(bankLine, 18, 279);
+            if (sp.footer) {
+                pdf.text(sp.footer, 192, 279, { align: 'right' });
+            }
+
+            return pdf;
+        }
+
+        window.downloadInvoicePdf = () => {
+            const inv = collectCurrentInvoiceData();
+            const pdf = generateInvoicePdfDoc(inv);
+            pdf.save(`Rechnung_${inv.number.replace(/[^a-zA-Z0-9-_]/g, '_')}.pdf`);
+            showToast(`PDF für Rechnung ${inv.number} heruntergeladen!`);
+        };
+
+        window.saveInvoice = async () => {
+            const inv = collectCurrentInvoiceData();
+            if (!inv.clientName || inv.total <= 0) {
+                showToast('Bitte Kundenname und mindestens eine gültige Position angeben.', 'warning');
+                return;
+            }
+            const addToEuer = document.getElementById('invAddToEuer').checked;
+            const status = document.getElementById('invInitialStatus').value;
+            const record = {
+                ...inv,
+                status,
+                createdAt: new Date().toISOString()
+            };
+
+            try {
+                if (db && currentUser) {
+                    await addDoc(collection(db, 'artifacts', appId, 'users', currentUser.uid, 'invoices'), record);
+                    if (addToEuer) {
+                        await addDoc(collection(db, 'artifacts', appId, 'users', currentUser.uid, 'bookings'), {
+                            type: 'income',
+                            date: inv.date,
+                            amount: Number(inv.total.toFixed(2)),
+                            category: 'Privatunterricht',
+                            payment: 'Überweisung',
+                            description: `Rechnung ${inv.number} – ${inv.clientName} (${status})`,
+                            invoiceNo: inv.number,
+                            updatedAt: new Date().toISOString()
+                        });
+                    }
+                } else {
+                    state.invoices.unshift({ id: 'inv-' + Date.now(), ...record });
+                    if (addToEuer) {
+                        state.bookings.unshift({
+                            id: 'loc-' + Date.now(),
+                            type: 'income',
+                            date: inv.date,
+                            amount: Number(inv.total.toFixed(2)),
+                            category: 'Privatunterricht',
+                            payment: 'Überweisung',
+                            description: `Rechnung ${inv.number} – ${inv.clientName} (${status})`,
+                            invoiceNo: inv.number
+                        });
+                    }
+                    renderAll();
+                }
+                showToast(addToEuer ? `Rechnung ${inv.number} gespeichert & in EÜR eingetragen!` : `Rechnung ${inv.number} gespeichert!`);
+                resetInvoiceForm();
+            } catch (err) {
+                console.error(err);
+                showToast('Fehler beim Speichern der Rechnung.', 'error');
+            }
+        };
+
+        window.resetInvoiceForm = () => {
+            document.getElementById('invClientName').value = '';
+            document.getElementById('invClientAddress').value = '';
+            document.getElementById('invClientEmail').value = '';
+            document.getElementById('invServicePeriod').value = '';
+            document.getElementById('invDate').value = new Date().toISOString().split('T')[0];
+            state.invoiceItems = [{ description: 'Einzelunterricht / Nachhilfe', qty: 1, price: 40 }];
+            suggestNextInvoiceNumber();
+            renderInvoiceItems();
+            renderInvoicePreview();
+        };
+
+        function renderInvoicesTable() {
+            const tbody = document.getElementById('invoicesTableBody');
+            const empty = document.getElementById('emptyInvoicesState');
+            const badge = document.getElementById('invoicesCountBadge');
+            if (!tbody || !empty || !badge) return;
+
+            badge.textContent = `${state.invoices.length} Rechnung${state.invoices.length === 1 ? '' : 'en'}`;
+            if (!state.invoices.length) {
+                tbody.innerHTML = '';
+                empty.classList.remove('hidden');
+                return;
+            }
+            empty.classList.add('hidden');
+            tbody.innerHTML = state.invoices.map(inv => `
+                <tr class="hover:bg-slate-50 transition">
+                    <td class="px-4 py-3 font-semibold text-slate-900 whitespace-nowrap">${escapeHtml(inv.number)}</td>
+                    <td class="px-4 py-3 text-slate-600 text-xs sm:text-sm whitespace-nowrap">${fmtDate(inv.date)}</td>
+                    <td class="px-4 py-3 text-slate-800">${escapeHtml(inv.clientName)}</td>
+                    <td class="px-4 py-3 text-center">
+                        <button onclick="toggleInvoiceStatus('${inv.id}')" class="px-2.5 py-1 rounded-full text-xs font-semibold transition ${inv.status === 'Bezahlt' ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100' : 'bg-amber-50 text-amber-700 hover:bg-amber-100'}">
+                            ${escapeHtml(inv.status || 'Offen')}
+                        </button>
+                    </td>
+                    <td class="px-4 py-3 text-right font-bold text-slate-900 whitespace-nowrap">${fmtEuro(inv.total)}</td>
+                    <td class="px-4 py-3 text-right whitespace-nowrap">
+                        <button onclick="downloadSavedInvoicePdf('${inv.id}')" class="text-slate-400 hover:text-emerald-600 p-1.5 rounded-lg" title="PDF herunterladen">
+                            <i data-lucide="download" class="w-4 h-4"></i>
+                        </button>
+                        <button onclick="deleteInvoice('${inv.id}')" class="text-slate-400 hover:text-rose-600 p-1.5 rounded-lg" title="Löschen">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+            lucide.createIcons();
+        }
+
+        window.toggleInvoiceStatus = async (id) => {
+            const inv = state.invoices.find(x => x.id === id);
+            if (!inv) return;
+            const newStatus = inv.status === 'Bezahlt' ? 'Offen' : 'Bezahlt';
+            try {
+                if (db && currentUser) {
+                    await updateDoc(doc(db, 'artifacts', appId, 'users', currentUser.uid, 'invoices', id), { status: newStatus });
+                } else {
+                    inv.status = newStatus;
+                    renderInvoicesTable();
+                }
+                showToast(`Status auf „${newStatus}“ geändert.`);
+            } catch (err) {
+                console.error(err);
+                showToast('Fehler beim Aktualisieren des Status.', 'error');
+            }
+        };
+
+        window.downloadSavedInvoicePdf = (id) => {
+            const inv = state.invoices.find(x => x.id === id);
+            if (!inv) return;
+            const pdf = generateInvoicePdfDoc(inv);
+            pdf.save(`Rechnung_${(inv.number || 'Rechnung').replace(/[^a-zA-Z0-9-_]/g, '_')}.pdf`);
+            showToast(`PDF für ${inv.number} heruntergeladen.`);
+        };
+
+        window.deleteInvoice = async (id) => {
+            try {
+                if (db && currentUser) {
+                    await deleteDoc(doc(db, 'artifacts', appId, 'users', currentUser.uid, 'invoices', id));
+                } else {
+                    state.invoices = state.invoices.filter(x => x.id !== id);
+                    renderInvoicesTable();
+                }
+                showToast('Rechnung gelöscht.');
+            } catch (err) {
+                console.error(err);
+                showToast('Fehler beim Löschen der Rechnung.', 'error');
+            }
+        };
+
+        // ================= LOHN & HAUPTJOB =================
+        function estimateMarginalTaxRate(annualGross) {
+            // Grobe Richtwerte für Deutschland (Einzelveranlagung)
+            if (annualGross <= 12348) return 14;
+            if (annualGross <= 20000) return 22;
+            if (annualGross <= 35000) return 28;
+            if (annualGross <= 50000) return 34;
+            if (annualGross <= 68000) return 38;
+            return 42;
+        }
+
+        window.handleSalaryFileSelect = (event) => {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const img = new Image();
+                img.onload = () => {
+                    const canvas = document.createElement('canvas');
+                    const maxDim = 1000;
+                    let w = img.width;
+                    let h = img.height;
+                    if (w > maxDim || h > maxDim) {
+                        if (w > h) { h = Math.round(h * maxDim / w); w = maxDim; }
+                        else { w = Math.round(w * maxDim / h); h = maxDim; }
+                    }
+                    canvas.width = w;
+                    canvas.height = h;
+                    canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+                    state.salaryDataUrl = canvas.toDataURL('image/jpeg', 0.72);
+                    document.getElementById('salaryPreviewImg').src = state.salaryDataUrl;
+                    document.getElementById('salaryPreviewArea').classList.remove('hidden');
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        };
+
+        window.clearSalaryPreview = () => {
+            state.salaryDataUrl = null;
+            document.getElementById('salaryPreviewArea').classList.add('hidden');
+            document.getElementById('salaryFileInput').value = '';
+        };
+
+        window.saveSalaryEntry = async (e) => {
+            e.preventDefault();
+            const month = document.getElementById('salaryMonth').value;
+            const taxClass = document.getElementById('salaryTaxClass').value;
+            const gross = parseFloat(document.getElementById('salaryGross').value) || 0;
+            const net = parseFloat(document.getElementById('salaryNet').value) || 0;
+            const taxPaid = parseFloat(document.getElementById('salaryTaxPaid').value) || 0;
+
+            const payload = {
+                month,
+                taxClass,
+                gross,
+                net,
+                taxPaid,
+                imageDataUrl: state.salaryDataUrl || null,
+                createdAt: new Date().toISOString()
+            };
+
+            try {
+                if (db && currentUser) {
+                    await addDoc(collection(db, 'artifacts', appId, 'users', currentUser.uid, 'salaries'), payload);
+                    showToast('Lohnzettel gespeichert!');
+                } else {
+                    state.salaries.unshift({ id: 'sal-' + Date.now(), ...payload });
+                    renderSalaries();
+                    showToast('Lohnzettel lokal gespeichert!');
+                }
+                document.getElementById('salaryForm').reset();
+                document.getElementById('salaryMonth').value = month;
+                clearSalaryPreview();
+            } catch (err) {
+                console.error(err);
+                showToast('Fehler beim Speichern des Lohnzettels.', 'error');
+            }
+        };
+
+        function renderSalaries() {
+            const listEl = document.getElementById('salaryList');
+            const badgeEl = document.getElementById('salaryListBadge');
+            if (!listEl || !badgeEl) return;
+
+            const yearSalaries = state.salaries.filter(s => (s.month || '').startsWith(state.selectedYear));
+            const totalGross = yearSalaries.reduce((sum, s) => sum + Number(s.gross || 0), 0);
+            const totalTaxPaid = yearSalaries.reduce((sum, s) => sum + Number(s.taxPaid || 0), 0);
+            const estRate = totalGross > 0 ? estimateMarginalTaxRate(totalGross) : null;
+
+            const kpiGross = document.getElementById('salaryKpiGross');
+            const kpiCount = document.getElementById('salaryKpiCount');
+            const kpiTaxPaid = document.getElementById('salaryKpiTaxPaid');
+            const kpiRate = document.getElementById('salaryKpiMarginalRate');
+
+            if (kpiGross) kpiGross.textContent = fmtEuro(totalGross);
+            if (kpiCount) kpiCount.textContent = `${yearSalaries.length} Lohnzettel in ${state.selectedYear}`;
+            if (kpiTaxPaid) kpiTaxPaid.textContent = fmtEuro(totalTaxPaid);
+            if (kpiRate) kpiRate.textContent = estRate ? `ca. ${estRate} %` : '— %';
+
+            badgeEl.textContent = `${yearSalaries.length} Eintr${yearSalaries.length === 1 ? 'ag' : 'äge'}`;
+            if (!yearSalaries.length) {
+                listEl.innerHTML = `<div class="text-center py-8 text-xs text-slate-400">Noch keine Lohnzettel für ${state.selectedYear} erfasst.</div>`;
+                return;
+            }
+
+            listEl.innerHTML = yearSalaries.map(s => `
+                <div class="flex items-center gap-3 p-3 rounded-xl border border-slate-200 hover:bg-slate-50 transition">
+                    ${s.imageDataUrl
+                        ? `<img src="${s.imageDataUrl}" alt="Lohnzettel ${escapeHtml(s.month)}" onclick="viewSalaryImage('${s.id}')" class="w-12 h-12 rounded-lg object-cover border border-slate-200 cursor-pointer shrink-0 bg-slate-100">`
+                        : `<div class="w-12 h-12 rounded-lg bg-slate-100 text-slate-400 flex items-center justify-center shrink-0"><i data-lucide="file-text" class="w-5 h-5"></i></div>`}
+                    <div class="flex-1 min-w-0">
+                        <div class="flex items-center justify-between gap-2">
+                            <p class="text-sm font-semibold text-slate-900">${escapeHtml(s.month)}</p>
+                            <span class="text-sm font-bold text-slate-900">${fmtEuro(s.gross)}</span>
+                        </div>
+                        <p class="text-xs text-slate-500">SK ${escapeHtml(s.taxClass || '1')} &bull; Netto: ${fmtEuro(s.net)} &bull; LSt: ${fmtEuro(s.taxPaid)}</p>
+                    </div>
+                    <button onclick="deleteSalary('${s.id}')" class="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg" title="Löschen">
+                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            `).join('');
+            lucide.createIcons();
+        }
+
+        window.viewSalaryImage = (id) => {
+            const s = state.salaries.find(x => x.id === id);
+            if (!s || !s.imageDataUrl) return;
+            state.currentViewReceipt = { title: `Lohnzettel_${s.month}`, imageDataUrl: s.imageDataUrl };
+            document.getElementById('receiptViewTitle').textContent = `Lohnzettel ${s.month}`;
+            document.getElementById('receiptViewImg').src = s.imageDataUrl;
+            const modal = document.getElementById('receiptViewModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        };
+
+        window.deleteSalary = async (id) => {
+            try {
+                if (db && currentUser) {
+                    await deleteDoc(doc(db, 'artifacts', appId, 'users', currentUser.uid, 'salaries', id));
+                } else {
+                    state.salaries = state.salaries.filter(s => s.id !== id);
+                    renderSalaries();
+                }
+                showToast('Lohnzettel entfernt.');
+            } catch (err) {
+                console.error(err);
+                showToast('Fehler beim Löschen.', 'error');
+            }
+        };
+
+        window.applyEstimatedTaxRateToSettings = async () => {
+            const yearSalaries = state.salaries.filter(s => (s.month || '').startsWith(state.selectedYear));
+            const totalGross = yearSalaries.reduce((sum, s) => sum + Number(s.gross || 0), 0);
+            if (totalGross <= 0) {
+                showToast('Bitte erfasse zuerst mindestens einen Lohnzettel.', 'warning');
+                return;
+            }
+            const estRate = estimateMarginalTaxRate(totalGross);
+            state.settings.taxRate = estRate;
+            await persistSettings();
+            syncSettingsUI();
+            renderDashboard();
+            showToast(`Grenzsteuersatz von ${estRate} % wurde ins Dashboard übernommen!`);
+        };
+
+        // Demo Data
+        window.loadDemoData = async () => {
+            const y = state.selectedYear;
+            const demo = [
+                { type: 'income', date: `${y}-01-15`, amount: 320, category: 'Privatunterricht', payment: 'Überweisung', description: 'Mathematik-Nachhilfe (Januar)', invoiceNo: `RE-${y}-001` },
+                { type: 'income', date: `${y}-02-18`, amount: 480, category: 'Prüfungsvorbereitung', payment: 'PayPal', description: 'Abi-Intensivkurs Physik', invoiceNo: `RE-${y}-002` },
+                { type: 'income', date: `${y}-03-22`, amount: 360, category: 'Online-Plattform', payment: 'Überweisung', description: 'Online-Tutoring Stundenpaket', invoiceNo: `RE-${y}-003` },
+                { type: 'expense', date: `${y}-01-10`, amount: 64.90, category: 'Lehrmaterial & Bücher', payment: 'Überweisung', description: 'Abitur-Trainer & Aufgabensammlung', invoiceNo: '' },
+                { type: 'expense', date: `${y}-02-05`, amount: 149.00, category: 'Technik & Arbeitsmittel', payment: 'PayPal', description: 'Grafiktablett für Online-Tafel', invoiceNo: '' },
+                { type: 'expense', date: `${y}-03-31`, amount: 120.00, category: 'Homeoffice-Pauschale', payment: 'Bar', description: 'Homeoffice-Pauschale Q1 (20 Tage × 6 €)', invoiceNo: '' }
+            ];
+            for (const item of demo) {
+                if (db && currentUser) {
+                    await addDoc(collection(db, 'artifacts', appId, 'users', currentUser.uid, 'bookings'), item);
+                } else {
+                    state.bookings.push({ id: 'demo-' + Math.random().toString(36).slice(2), ...item });
+                }
+            }
+            if (!db || !currentUser) renderAll();
+            showToast('Beispiel-Daten geladen!');
+            switchTab('dashboard');
+        };
+
+        // Utility
+        function escapeHtml(str) {
+            return String(str || '').replace(/[&<>"']/g, s => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            }[s]));
+        }
+
+        // Event Listeners
+        document.getElementById('globalYearSelect').addEventListener('change', (e) => {
+            state.selectedYear = e.target.value;
+            renderAll();
+        });
+
+        // Boot
+        window.onload = () => {
+            window.switchTab('dashboard');
+            lucide.createIcons();
+            initFirebase();
+        };
+    </script>
+</body>
+</html>
